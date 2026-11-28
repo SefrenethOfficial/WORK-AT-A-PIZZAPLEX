@@ -791,7 +791,7 @@ cyl(.2,.17,.35,M({color:0x3a6ea5,roughness:.5}),-13.9,0,-8.95,{solid:false});
 const termGlow=new THREE.PointLight(0x7cff8c,.6,2.5,2);termGlow.position.set(-13.3,1.05,-11.45);scene.add(termGlow);
 // ---------------------------------------------------------------- security cameras (opened from the office terminal)
 const CAMS=[['DINING ROOM',[17.4,4.25,11.4],[-4,0,5]],['ORDER DESK',[-17.4,4.25,11.4],[3,.8,3]],['KITCHEN',[17.4,4.25,-11.4],[5,.6,-4]],['OVEN ROOM',[-11.6,2.8,-6.6],[-5,.7,-2.2]],
-  ['BOXING ROOM',[-2.5,4.25,5.6],[-9,.5,2]],['BACK HALL',[-2.5,4.25,-11.6],[-10,.4,-8.5]],['MEAT ROOM',[-.5,4.25,-20.5],[-8,.5,-16]],['PARKING LOT',[17,4.6,12.7],[2,0,21]],['OFFICE',[-14.7,2.45,-8.8],[-12.6,.7,-11.3]],['SHOW HALL',[18.7,4.2,11.6],[30,1.2,5]]];
+  ['BOXING ROOM',[-2.5,4.25,5.6],[-9,.5,2]],['BACK HALL',[-2.5,4.25,-11.6],[-10,.4,-8.5]],['MEAT ROOM',[-.5,4.25,-20.5],[-8,.5,-16]],['PARKING LOT',[17,4.6,12.7],[2,0,21]],['OFFICE',[-14.7,2.45,-8.8],[-12.6,.7,-11.3]],['SHOW HALL',[18.7,4.2,11.6],[30,1.2,5]],['PARTY HALL',[20.9,4.2,-.4],[40,1,-1.6]],['PARTS & SERVICE',[32.8,4.2,.5],[40,.8,4]]];
 const secCam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.05,400);let camMode=false,camIdx=0,camT=0,staticT=0;
 // a little camera on the wall at each spot
 const camProps=[];for(const [n,p,tg] of CAMS){const g=new THREE.Group();g.position.set(...p);scene.add(g);g.lookAt(...tg);camProps.push(g);
@@ -886,7 +886,7 @@ function primary(){
   if(heldGib){if(aim&&aim.station&&aim.station.kind==='trash')trashGib();else releaseGib(0);return;}
   if(tool){if(aim&&aim.item&&aim.item.type==='pizza')applyTopping(aim.item);else if(aim&&aim.station&&TOPS[aim.station.kind]){if(aim.station.kind===tool.kind)dropTool();else pickTool(aim.station.kind);}
     else toast('Aim at a pizza (E puts the '+TOPS[tool.kind]+' down)');return;}
-  if(held&&held.type==='gun'){fireGun();return;}
+  if(held&&held.type==='gun'){if(aim&&aim.station&&aim.station.kind==='bomb'){defuse(aim.station.bomb);return;}fireGun();return;}
   if(held&&held.type==='ext'){extSpray=true;return;}
   if(aim&&aim.rat&&!tool){const r=aim.rat;if(Math.hypot(r.pos.x-me.pos.x,r.pos.z-me.pos.z)>2.6){toast('Get closer to stomp it');return;}killRat(r,me.pos);return;}
   if(aim&&aim.npc&&!tool){const n=aim.npc;if(n.down&&!held&&!heldGib){carryNPC(n);return;}if(n.isCop){talkCop();return;}if(!n.role&&n.state==='atDesk'&&!held){takeOrder(n);return;}if(canServe(n)&&held){serveTo(n);return;}if(!held)return;}
@@ -897,7 +897,7 @@ function primary(){
     else place();return;}
   if(!aim)return;
   if(aim.gib){grabGib(aim.gib);return;}
-  if(aim.station){const k=aim.station.kind;if(k==='lock')toggleLock();else if(k==='note')readNote(aim.station.note);else if(k==='payphone'){tone(425,425,1.2,'sine',.03);toast('Dial tone. Nobody to call... yet.');}else if(k==='terminal')openTerm();else if(k==='dough')spawnDough();else if(k==='boxes'){const b=new Item('box',me.pos.x,1.3,me.pos.z);grab(b);}else if(TOPS[k])pickTool(k);return;}
+  if(aim.station){const k=aim.station.kind;if(k==='odoor'){toggleDoor();return;}if(k==='gen'){refuel();return;}if(k==='bomb'){defuse(aim.station.bomb);return;}if(k==='lock')toggleLock();else if(k==='note')readNote(aim.station.note);else if(k==='payphone'){tone(425,425,1.2,'sine',.03);toast('Dial tone. Nobody to call... yet.');}else if(k==='terminal')openTerm();else if(k==='dough')spawnDough();else if(k==='boxes'){const b=new Item('box',me.pos.x,1.3,me.pos.z);grab(b);}else if(TOPS[k])pickTool(k);return;}
   const it=aim.item;if(it.type==='dough'&&!(it.s.cook>=6))knead(it);else grab(it);}
 function interactE(){if(camMode){closeCams();return;}if(heldNPC){releaseNPC(0);return;}if(termOpen){closeTerm();return;}if(heldGib){releaseGib(0);return;}if(tool){dropTool();return;}if(aim&&aim.gib&&!held){grabGib(aim.gib);return;}if(held){place();return;}if(aim&&aim.item)grab(aim.item);else primary();}
 addEventListener('keyup',e=>{if(e.code==='KeyF')extSpray=false;});
@@ -944,9 +944,9 @@ function die(kind){if(!alive)return;playSfx('death',.8);closeCams(false);closeTe
   }
   me.mesh.visible=false;const p=me.pos.clone().add(new V3(0,1.2,0));bleed(p,cooked?40:110,cooked?3:5);
   if(cooked){for(let i=0;i<7;i++)puff(p.clone().add(new V3(rand(-.4,.4),rand(-.6,.4),rand(-.4,.4))));sizzle();}else squelch();scream();
-  const e=$('dead');e.innerHTML=(cooked?'YOU GOT COOKED':kind==='ground'?'YOU GOT GROUND UP':kind==='shot'?'YOU GOT SHOT':kind==='exploded'?'YOU EXPLODED':kind==='hit'?'YOU GOT RUN OVER':'YOU GOT SLICED UP')+'<small>respawning…</small>';e.style.opacity=1;G.distT=Math.max(G.distT,6);
+  const e=$('dead');e.innerHTML=(cooked?'YOU GOT COOKED':kind==='ground'?'YOU GOT GROUND UP':kind==='shot'?'YOU GOT SHOT':kind==='exploded'?'YOU EXPLODED':kind==='hit'?'YOU GOT RUN OVER':kind==='scare'?'THEY GOT YOU':'YOU GOT SLICED UP')+'<small>respawning…</small>';e.style.opacity=1;G.distT=Math.max(G.distT,6);
   for(const o of orders)if(o.status==='IN OVEN'&&!items.some(i=>i.order===o.id))o.status='WAITING';}
-function respawn(){if(day5Live()){restartDay5();}alive=true;me.pos.set(4.8,0,-1.6);me.vel.set(0,0,0);me.mesh.visible=true;$('dead').style.opacity=0;
+function respawn(){if(day5Live()){restartDay5();}else if(powerNight()&&N2.scareDone){restartNight2();}alive=true;me.pos.set(4.8,0,-1.6);if(N2.restart){N2.restart=false;me.pos.set(-13.4,0,-9.8);}me.vel.set(0,0,0);me.mesh.visible=true;$('dead').style.opacity=0;
   if(gibs.length>45){for(const g of gibs.splice(0,gibs.length-30)){if(g===heldGib)heldGib=null;scene.remove(g.o);}}}
 function playerHazards(dt){if(!alive||!me)return;
   // the conveyor carries you along if you stand on it
@@ -1092,7 +1092,7 @@ function removeNPC(p){if(p.carry){if(p.carry.isItem){if(p.role)p.carry.heldBy=nu
 // ---------------------------------------------------------------- navigation grid + A* (so NPCs walk around walls instead of into them)
 const NAV={x0:-22,z0:-26,cs:.5,w:144,h:116,grid:null,dirty:true};
 function navBuild(){const {x0,z0,cs,w,h}=NAV,g=new Uint8Array(w*h),R=.32;
-  for(const c of colliders){if(c===doorCol||c===backDoorCol)continue;if(c.max.y<=.36||c.min.y>=2.15)continue;
+  for(const c of colliders){if(c===doorCol||c===backDoorCol||c.nonav)continue;if(c.max.y<=.36||c.min.y>=2.15)continue;
     const ix0=Math.max(0,Math.floor((c.min.x-R-x0)/cs)),ix1=Math.min(w-1,Math.floor((c.max.x+R-x0)/cs)),iz0=Math.max(0,Math.floor((c.min.z-R-z0)/cs)),iz1=Math.min(h-1,Math.floor((c.max.z+R-z0)/cs));
     for(let iz=iz0;iz<=iz1;iz++)for(let ix=ix0;ix<=ix1;ix++){const cx=x0+(ix+.5)*cs,cz=z0+(iz+.5)*cs;if(cx>c.min.x-R&&cx<c.max.x+R&&cz>c.min.z-R&&cz<c.max.z+R)g[iz*w+ix]=1;}}
   NAV.grid=g;NAV.dirty=false;}
@@ -1207,7 +1207,7 @@ function updateNPCs(dt){
   for(let i=0;i<npcs.length;i++)for(let j=i+1;j<npcs.length;j++){const a=npcs[i],b=npcs[j];if(a.down||b.down)continue;const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz);
     if(d<.62&&d>1e-3){const push=(.62-d)*.25/d;for(const [q,s] of [[a,-1],[b,1]]){if(!q.path.length&&!q.run)continue;const nx=q.pos.x+dx*push*s,nz=q.pos.z+dz*push*s;if(!overlaps(nx,q.pos.y+.02,nz)){q.pos.x=nx;q.pos.z=nz;}}}}
   for(const p of [...npcs]){if(p.carried)continue;if(p.down||p.state==='rampage'){if(p.flyT>0)p.flyT-=dt;else{p.vel.x=p.vel.z=0;}step(p,{x:0,z:0},dt);}else npcMove(p,dt);if(!npcs.includes(p))continue;
-    if(p.arson)updateArson(p,dt);else if(p.isCop)updateCop(p);else if(p.role){if(!p.down)updateStaff(p,dt);}else{updateCult(p,dt);if(npcs.includes(p)&&!p.down&&p.state!=='rampage')updateCustomer(p,dt);}}
+    if(p.insp)updateInspector(p,dt);else if(p.arson)updateArson(p,dt);else if(p.isCop)updateCop(p);else if(p.role){if(!p.down)updateStaff(p,dt);}else{updateCult(p,dt);if(npcs.includes(p)&&!p.down&&p.state!=='rampage')updateCustomer(p,dt);}}
   if(!clk.night)wageT-=dt;if(wageT<=0){wageT=60;const w=staff.reduce((a,s)=>a+ROLES[s.role].wage,0);if(w){addMoney(-w);toast('Paid $'+w+' in wages');
     if(money<0){const s=staff[staff.length-1];fire(s,s.name+' quit, you couldn\'t pay them!');}}}}
 // carried things + arms
@@ -1247,7 +1247,7 @@ const uiBusy=()=>camMode||termOpen||BP.on||!!dlg||MONT.on;
 // ---------------------------------------------------------------- the clock, day/night (only changes when you Complete Shift), the front door lock, the night-1 tutorial
 const clk={day:1,night:true,min:0};let doorLocked=false,lightMul=1,tut=0,tutT=0,creep=null,shiftBusy=false;
 const fmtTime=m=>{const h=Math.floor(m/60)%24,mm=Math.floor(m%60);return (h%12||12)+':'+String(mm).padStart(2,'0')+(h<12?' AM':' PM');};
-const shopOpen=()=>!clk.night&&clk.min<21*60&&!doorLocked;
+const shopOpen=()=>!clk.night&&clk.min<21*60&&!doorLocked&&ACT.closed!==clk.day;
 {const add=(id,css)=>{const d=document.createElement('div');d.id=id;$('hud').appendChild(d);const s=document.createElement('style');s.textContent=css;document.head.appendChild(s);return d;};
   add('clock','#clock{position:absolute;top:46px;right:12px;font:bold 13px Consolas,monospace;color:#fff;background:rgba(0,0,0,.45);padding:5px 9px;border-radius:8px}');
   add('obj','#obj{position:absolute;top:46px;left:12px;max-width:340px;font:bold 13px Arial;color:#ffe27a;background:rgba(0,0,0,.5);padding:7px 10px;border-radius:8px;border-left:3px solid #ffe27a}#obj:empty{display:none}');
@@ -1271,10 +1271,10 @@ function hudClock(){$('clock').textContent=(clk.night?'NIGHT ':'DAY ')+clk.day+'
 // staff go home at night and come back in the morning
 function staffHome(){for(const s of staff){removeNPC(s);s.away=true;s.carry=null;s.dough=null;}}
 function staffBack(){for(const s of staff){s.away=false;s.pos.set(14.8,0,-10.2);s.vel.set(0,0,0);s.state='commute';s.work=null;s.t=0;scene.add(s.mesh);people.push(s);npcs.push(s);goTo(s,[...ENTRY,...ROUTE[s.role]],FACE[s.role]);}}
-function completeShift(){if(shiftBusy)return;if(!clk.night&&clk.day===5&&!ACT.two){if(clk.min<21*60){closeTerm(true);toast('Not today. You have to SURVIVE until 9:00 PM.');return;}startFinale();return;}
+function completeShift(){if(shiftBusy)return;if(powerNight()&&clk.min<6*60-1){closeTerm(true);toast('You can\'t leave yet. Survive until 6 AM.');return;}if(!clk.night&&clk.day===5&&!ACT.two){if(clk.min<21*60){closeTerm(true);toast('Not today. You have to SURVIVE until 9:00 PM.');return;}startFinale();return;}
   if(clk.night){if(!doorLocked){toast("Lock the front door first!");return;}if(clk.day===1&&tut&&tut<6){toast("You're not done yet...");return;}}
   shiftBusy=true;closeTerm(true);const f=$('fade');f.textContent=clk.night?'DAY '+clk.day:'NIGHT '+(clk.day+1);f.classList.add('on');if(!(clk.night&&playSfx('sixam',.7)))tone(220,110,1.2,'sine',.05);
-  setTimeout(()=>{const bill=[];const pn=repairPanes();if(pn){addMoney(-8*pn);bill.push('glass repairs -$'+(8*pn));}if(fires.length){const c=fires.length*5;addMoney(-c);for(const f of [...fires])killFire(f,true);bill.push('fire department -$'+c);}
+  setTimeout(()=>{const bill=[];if(ACT.two&&ACT.loan&&clk.night&&clk.day>=7){const L=Math.min(120,25+15*(clk.day-7));addMoney(-L);bill.push('town loan -$'+L);}const pn=repairPanes();if(pn){addMoney(-8*pn);bill.push('glass repairs -$'+(8*pn));}if(fires.length){const c=fires.length*5;addMoney(-c);for(const f of [...fires])killFire(f,true);bill.push('fire department -$'+c);}
     storyShift(!clk.night);if(!clk.night&&clk.day>=4&&!ACT.two)ACT.arsonT=rand(12,25);if(ACT.water){bill.push('water bill -$'+ACT.water*2);addMoney(-ACT.water*2);ACT.water=0;}
     restockTanks();restockExt();if(bill.length)setTimeout(()=>toast('Bills: '+bill.join(', ')),2200);
     if(!clk.night){ // day -> night
@@ -1301,7 +1301,7 @@ function cookStep(){const o=orders.find(o=>o.id===creep.order);if(!o)return '';
   if(!s.pep)return tool&&tool.kind==='pep'?'Click the pizza to add pepperoni.':'Click the PEPPERONI tray, then click the pizza.';
   if(tool)return 'Press E to put the '+TOPS[tool.kind]+' down.';
   return held===best?'Click the conveyor next to the table to put the pizza on it.':'Click the pizza to pick it up, then click the conveyor to send it to the oven room.';}
-function updateShift(dt){clk.min=Math.min(clk.min+dt,clk.night?6*60-1:24*60-1);if(Math.floor(clk.min)!==updateShift.m){updateShift.m=Math.floor(clk.min);hudClock();}
+function updateShift(dt){if(BP.on&&powerNight())dt=0;clk.min=Math.min(clk.min+dt,clk.night?6*60-1:24*60-1);if(Math.floor(clk.min)!==updateShift.m){updateShift.m=Math.floor(clk.min);hudClock();}
   if(!clk.night&&clk.min>=21*60&&!updateShift.closedSaid&&clk.day>=1&&!(clk.day===5&&!ACT.two)){updateShift.closedSaid=clk.day;toast("It's 9 PM, closing time. Complete Shift on the office PC.");}
   if(!clk.night&&updateShift.closedSaid&&updateShift.closedSaid!==clk.day)updateShift.closedSaid=0;
   if(!tut||tut>=6)return;tutT+=dt;
@@ -2652,7 +2652,7 @@ function note(kind,x,y,z,title,lines,onRead){const m=new THREE.Mesh(new THREE.Bo
 function readNote(n){dialog(n.title,n.lines,()=>{const i=notes.indexOf(n);if(i>=0)notes.splice(i,1);scene.remove(n.mesh);const si=stations.indexOf(n.mesh.userData.station);if(si>=0)stations.splice(si,1);if(n.onRead)n.onRead();});}
 
 // ---- what each morning brings
-function storyMorning(day){if(ACT.two)return;
+function storyMorning(day){if(ACT.two){storyMorning2(day);return;}
   if(day===3){rival.visible=true;if(TOWN.soon)TOWN.soon.visible=false;ACT.greaseMul=2.5;
     note('paper',4,.0,13.1,'The Daily Crumb',[
       "NEW PIZZERIA OPENS ACROSS FROM LOCAL DUMP — 'Crust & Co.' cut its ribbon yesterday on Route 9, right across the road from the Pizzaplex.",
@@ -2716,6 +2716,7 @@ function killNPC(p,point,dir){p.down=true;p.dead=true;p.shock=0;p.path=[];p.stat
 function shotNPC(p,point,dir){if(p.dead)return;
   if(p.creepy||p.isMan){for(let k=0;k<12;k++)puff(point,0xffd27a);tone(2400,600,.25,'sawtooth',.04);toast('...sparks?');return;}
   if(p.isCop){toast('"WHOA! Watch where you point that thing!"');return;}
+  if(p.insp){killNPC(p,point,dir);addMoney(-150);ACT.closed=clk.day+1;toast('You SHOT the health inspector. -$150 and you\'re closed tomorrow.');setTimeout(()=>{if(npcs.includes(p))removeNPC(p);},25000);return;}
   if(p.arson){killArsonist(p,point,dir);return;}
   killNPC(p,point,dir);
   if(p.cultist&&p.state==='rampage'){addMoney(15);toast('Cultist stopped! $15 bounty.');cash();}
@@ -2742,12 +2743,12 @@ function spawnArsonist(){odd(30);if(ACT.two||arsonists.length>=2)return null;
   return p;}
 function sting(){odd(35);tone(196,185,.6,'sawtooth',.04);setTimeout(()=>tone(185,174,.8,'sawtooth',.04),350);}
 function removeArsonist(p){const i=arsonists.indexOf(p);if(i>=0)arsonists.splice(i,1);if(npcs.includes(p))removeNPC(p);}
-function killArsonist(p,point,dir){if(p.dead)return;const lit=p.state==='light';killNPC(p,point,dir);addMoney(20);cash();toast('Arsonist down. The police pay a $20 bounty.');
+function killArsonist(p,point,dir){if(p.bomber){killBomber(p,point,dir);return;}if(p.dead)return;const lit=p.state==='light';killNPC(p,point,dir);addMoney(20);cash();toast('Arsonist down. The police pay a $20 bounty.');
   if(lit){if(p.bottle){p.bottle.parent&&p.bottle.parent.remove(p.bottle);}fireAnywhere(()=>{for(let k=0;k<3;k++)igniteFire(p.pos.x+rand(-.8,.8),p.pos.z+rand(-.8,.8),.6);});toast('He dropped the lit bottle!');}
   const i=arsonists.indexOf(p);if(i>=0)arsonists.splice(i,1);setTimeout(()=>{if(npcs.includes(p))removeNPC(p);},20000);}
 function canBurst(p){if(!p.can)return;const w=new V3();p.can.getWorldPosition(w);p.can.parent.remove(p.can);p.can=null;fireAnywhere(()=>{for(let k=0;k<4;k++)igniteFire(w.x+rand(-1,1),w.z+rand(-1,1),.8);});explode(w,null);}
 let fireFree=false;function fireAnywhere(f){fireFree=true;try{f();}finally{fireFree=false;}}
-function updateArson(p,dt){if(p.dead)return;p.t+=dt;
+function updateArson(p,dt){if(p.bomber){updateBomber(p,dt);return;}if(p.dead)return;p.t+=dt;
   if(p.state==='cross'&&arrived(p)){p.state='light';p.t=0;p.flame.visible=true;p.faceAt=Math.PI;noise(.4,3000,.6,.25);}
   if(p.state==='light'){p.mesh.userData.rArm.rotation.x=-.8-Math.min(1,p.t/2.5)*1.6;if(Math.random()<dt*6)puff(new V3(p.pos.x,2.4,p.pos.z-.3),0x333333);
     if(p.t>2.6){p.state='flee';throwMolotov(p);p.run=true;goTo(p,[[p.spot.x,20],[RIVAL_DOOR[0],36],[RIVAL_DOOR[0],RIVAL_DOOR[1]]]);}}
@@ -2764,7 +2765,7 @@ function updateMolotovs(dt){for(let i=molotovs.length-1;i>=0;i--){const q=moloto
   if(q.sp.kind==='window'&&!q.broke&&k>.3){q.broke=true;const pn=panes.find(p=>!p.broken&&q.sp.pane(p));if(pn)breakPane(pn,q.from);}
   if(k>=1){scene.remove(q.m);molotovs.splice(i,1);noise(.5,4200,.5,.5);for(let k2=0;k2<4;k2++)igniteFire(q.to.x+rand(-1.1,1.1),q.to.z+rand(-1.1,1.1),.7);
     toast('🔥 A firebomb came through the '+(q.sp.kind==='door'?'front door':'window')+'!');}}}
-function updateStory(dt,t){updateDay5(dt);updateTown(dt,t);updateServe(dt,t);updateCarry(dt,t);updateChaos3(dt,t);gunCD.t=Math.max(0,gunCD.t-dt);updateMolotovs(dt);for(const p of arsonists)if(p.state!=='light'&&p.mesh.userData.rArm)p.mesh.userData.rArm.rotation.x=lerp(p.mesh.userData.rArm.rotation.x,0,.1);
+function updateStory(dt,t){updateDay5(dt);updateAct2Hard(dt,t);updateTown(dt,t);updateServe(dt,t);updateCarry(dt,t);updateChaos3(dt,t);gunCD.t=Math.max(0,gunCD.t-dt);updateMolotovs(dt);for(const p of arsonists)if(p.state!=='light'&&p.mesh.userData.rArm)p.mesh.userData.rArm.rotation.x=lerp(p.mesh.userData.rArm.rotation.x,0,.1);
   if(!ACT.two&&ACT.gunGiven&&(tut===0||tut>=6)&&!MONT.on){
     if(!clk.night&&shopOpen()){ACT.arsonT-=dt;if(ACT.arsonT<=0){ACT.arsonT=clk.day>=5?(clk.min>=20*60?rand(16,28):rand(40,70)):rand(80,130);spawnArsonist();}}
     if(clk.night&&clk.day>=5&&doorLocked&&!ACT.arsonNightDone){ACT.arsonT-=dt;if(ACT.arsonT<=0){ACT.arsonNightDone=true;spawnArsonist();}}}
@@ -3260,7 +3261,8 @@ function addHallSlots(){for(const s of [{x:20.9,z:10.6,rot:2},{x:24.6,z:10.6,rot
 
 // ---- shop pages for SAFETY (sprinkler, ammo) and ANIMATRONICS
 const SAFETY=[{id:'sprinkler',name:'Sprinkler System',price:60,icon:'💦',desc:'Ceiling sprinklers through the whole building. They turn on by themselves when something burns.',has:()=>ACT.sprinkler,buy:installSprinklers,one:true},
-  {id:'ammo',name:'Revolver Ammo ×12',price:8,icon:'📦',desc:'From the pawn shop next to the gas station. No questions asked.',show:()=>ACT.gunGiven,buy:()=>{ammo+=12;},own:()=>ammo+' rounds left'}];
+  {id:'ammo',name:'Revolver Ammo ×12',price:8,icon:'📦',desc:'From the pawn shop next to the gas station. No questions asked.',show:()=>ACT.gunGiven,buy:()=>{ammo+=12;},own:()=>ammo+' rounds left'},
+  {id:'fuel',name:'Generator Fuel Can',price:12,icon:'⛽',desc:'Keeps the lights on at night. Each can refills the generator by 35%. The generator is in PARTS & SERVICE.',show:()=>ACT.two,buy:()=>{ACT.fuel=(ACT.fuel||0)+1;},own:()=>(ACT.fuel||0)+' cans in stock'}];
 CATALOG.safety=SAFETY;CATALOG.anim=ANIMS;
 function shopTabs(){const t=[['attr','ATTRACTIONS'],['paint','PAINT'],['floors','FLOORS']];if(clk.day>=3||ACT.sprinkler||ACT.gunGiven)t.push(['safety','SAFETY & PAWN']);if(ACT.two)t.unshift(['anim','★ ANIMATRONICS']);return t;}
 function shopList(tab){return tab==='attr'?CATALOG.attr.filter(d=>!d.act||ACT.two):CATALOG[tab];}
@@ -3284,8 +3286,229 @@ function renderSpecialShop(o){const tab=shopTab,tabs=shopTabs();const funds=`<sp
   o.querySelectorAll('[data-abuy]').forEach(b=>b.onclick=()=>{const d=ANIMS.find(x=>x.id===b.dataset.abuy);if(money<d.price||stageAnims.some(s=>s.def===d))return;if(!placeAnim(d)){toast('The stage is full');return;}addMoney(-d.price);cash();toast(d.name+' is on the stage!');renderShop();});
   o.querySelectorAll('[data-asell]').forEach(b=>b.onclick=()=>{const d=ANIMS.find(x=>x.id===b.dataset.asell);sellAnim(d);addMoney(Math.floor(d.price/2));noise(.15,700,1,.2);renderShop();});
   o.querySelectorAll('[data-man]').forEach(b=>b.onclick=()=>{acceptMan();renderShop();});}
-{const b=document.querySelector('#camBtns button[data-i="9"]');if(b)b.style.display='none';}
+for(const i of [9,10,11]){const b=document.querySelector(`#camBtns button[data-i="${i}"]`);if(b)b.style.display='none';}
 
+
+// ================================================================ ACT 2 GETS HARDER
+// Day 6: Crust & Co.'s owner makes bail -> BOMBERS (the revolver's new job) + the mayor's loan letter
+// Night 7+: the building runs on a GENERATOR overnight: power meter, office door, survive until 6 AM
+// Night 8+: FREE-ROAM MODE: the animatronics walk at night (Night 9+: the Mayor's music box)
+// Day 8+: the HEALTH INSPECTOR drops in unannounced
+const N2={power:100,door:false,doorMesh:null,doorCol:null,music:100,lure:null,out:false,key:null,scare:null,zapCD:0,fails:0,winding:false,restart:false,toastT:{}};
+const powerNight=()=>ACT.two&&clk.night&&clk.day>=7&&!MONT.scene;
+const playerInOffice=()=>me&&me.pos.x>-15.1&&me.pos.x<-11.95&&me.pos.z>-12&&me.pos.z<-8.5;
+const toast2=(k,msg,gap=8)=>{const n=performance.now();if((N2.toastT[k]||0)>n)return;N2.toastT[k]=n+gap*1000;toast(msg);};
+function animActive(a){const id=a.def.id;if(!powerNight()||N2.scareDone)return false;if(id==='a_man')return clk.day>=8;if(id==='a_mayor')return clk.day>=9;return clk.day>=8;}
+const lethal=a=>a.def.id!=='a_tom';
+
+// ---- the office door (a steel shutter in the doorway at x=-12, z -10.5..-9) + the generator in PARTS & SERVICE
+function buildAct2Hard(){
+  if(N2.doorMesh)return;
+  const sm=M({color:0x6d747a,roughness:.45,metalness:.7}),stripe=M({color:0xe0b000,roughness:.6});
+  const g=new THREE.Group();const slab=new THREE.Mesh(new THREE.BoxGeometry(.08,2.6,1.5),sm);slab.position.y=1.3;g.add(slab);
+  for(let k=0;k<5;k++){const r=new THREE.Mesh(new THREE.BoxGeometry(.1,.05,1.5),sm);r.position.y=.3+k*.5;g.add(r);}
+  const st=new THREE.Mesh(new THREE.BoxGeometry(.1,.16,1.5),stripe);st.position.y=.1;g.add(st);
+  g.position.set(-12,2.55,-9.75);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);N2.doorMesh=g;
+  N2.doorCol={min:new V3(-12.12,0,-10.5),max:new V3(-11.88,2.6,-9),nonav:true};
+  station('odoor','Office door (Q)',proxy(.3,.5,1.5,-11.8,2.2,-9.75));
+  // door button inside the office, on the wall by the doorway
+  const btn=new THREE.Mesh(new THREE.BoxGeometry(.06,.22,.16),M({color:0xc62828,emissive:0x400000,roughness:.4}));btn.position.set(-12.12,1.3,-10.75);scene.add(btn);N2.btn=btn;
+  station('odoor','Office door button (Q)',proxy(.2,.4,.3,-12.2,1.1,-10.75));
+  // generator
+  const gen=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(1.5,1,.95),M({color:0xd8a21c,roughness:.5,metalness:.3}));body.position.y=.62;gen.add(body);
+  const fr=new THREE.Mesh(new THREE.BoxGeometry(1.6,.12,1.05),M({color:0x2a2a2a,roughness:.7}));fr.position.y=.06;gen.add(fr);
+  const tank=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.9,14),M({color:0xb02a1e,roughness:.4}));tank.rotation.z=Math.PI/2;tank.position.set(0,1.28,0);gen.add(tank);
+  const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.5,8),M({color:0x555555,metalness:.8,roughness:.4}));pipe.position.set(-.55,1.3,.3);gen.add(pipe);
+  const gauge=new THREE.Mesh(new THREE.CircleGeometry(.12,16),new THREE.MeshBasicMaterial({color:0x7dff8a}));gauge.position.set(0,.8,.48);gen.add(gauge);N2.gauge=gauge;
+  gen.position.set(39.6,0,2.2);gen.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(gen);N2.gen=gen;
+  colliders.push({min:new V3(38.8,0,1.7),max:new V3(40.4,1.5,2.7)});NAV.dirty=true;
+  station('gen','Generator (refuel)',proxy(1.6,1.5,1.1,39.6,0,2.2));
+  plySign('⛽ GENERATOR',1.6,.36,39.6,2.3,.2,0);
+  for(const i of [10,11]){const b=document.querySelector(`#camBtns button[data-i="${i}"]`);if(b)b.style.display='';}}
+function setDoor(v,quiet){if(v&&N2.out){toast2('door','No power. The door won\'t move.',3);return;}if(N2.door===v)return;N2.door=v;
+  const c=N2.doorCol;const i=colliders.indexOf(c);if(v&&i<0)colliders.push(c);if(!v&&i>=0)colliders.splice(i,1);
+  if(N2.btn)N2.btn.material.color.setHex(v?0x2fa84a:0xc62828);
+  if(!quiet){noise(.35,180,1.5,.5);tone(90,60,.3,'square',.05);}}
+function toggleDoor(){if(!ACT.two)return;if(!playerInOffice()&&!camMode){toast('You have to be in the office.');return;}setDoor(!N2.door);}
+function refuel(){if(!ACT.two)return;if(!clk.night){toast('The generator powers the building at night. Fuel cans: Shop → SAFETY.');return;}
+  if(!(ACT.fuel>0)){toast('No fuel cans! Buy them in the office PC → Blueprint → Shop → SAFETY.');return;}
+  ACT.fuel--;N2.power=Math.min(100,N2.power+35);playSfx('squeeze',.6,.5);noise(.6,300,1,.3);toast('⛽ Generator refuelled: '+Math.round(N2.power)+'% ('+ACT.fuel+' cans left)');if(N2.out)powerBack();}
+function powerOut(){N2.out=true;N2.power=0;setDoor(false,true);if(camMode)closeCams(false);lightMul=0;relight();noise(1.2,80,1,.7);tone(220,40,1.6,'sawtooth',.06);odd(60);
+  toast('⚡ POWER OUT. Get to the generator in PARTS & SERVICE, or run.');for(const a of stageAnims)if(a.n&&lethal(a)&&animActive(a)&&a.n.st!=='back'){a.n.st='hunt';a.n.huntT=0;a.n.give=40;}}
+function powerBack(){N2.out=false;setNight(true);relight();toast('Power restored.');}
+function relight(){scene.traverse(o=>{if(o.isLight&&!o.userData.noDim&&!tubes.some(t=>t.l===o)){if(o.userData.base==null)o.userData.base=o.intensity;o.intensity=o.userData.base*lightMul;}});}
+
+// ---- night start / reset
+function beginNight2(){N2.power=100;N2.music=100;N2.lure=null;N2.out=false;N2.scare=null;N2.scareDone=false;setDoor(false,true);for(const a of stageAnims)sendHome(a,true);
+  if(clk.day===7)objective('Tonight the building runs on the GENERATOR. Cameras and the office door (Q) use power. Survive until 6 AM. Out of power? Refuel at the generator in PARTS & SERVICE (fuel cans: Shop → SAFETY).');
+  else if(clk.day===8)objective('FREE-ROAM MODE is on. Watch the cameras. Close the office door (Q) when something is outside it. LURE pulls Ducky away, ZAP stuns them. Survive until 6 AM.');
+  else if(clk.day===9&&stageAnims.some(a=>a.def.id==='a_mayor'))objective('Keep the MAYOR\'S MUSIC BOX wound (hold W on the cameras). If it runs out he comes straight for you.');
+  else objective('Survive until 6 AM. Watch the power.');}
+function restartNight2(){N2.fails++;clk.min=0;updateShift.m=-1;hudClock();beginNight2();if(N2.out)powerBack();d5Flash("THEY GOT YOU",'NIGHT '+clk.day+' starts over · attempt '+(N2.fails+1),2800);N2.restart=true;}
+function sendHome(a,instant){if(!a.n)a.n={st:'stage',w:0,path:[]};const g=a.c.g,n=a.n;n.path=[];n.closedT=0;n.boost=0;
+  if(instant){g.position.set(a.sp.x,a.sp.x>28.2?.6:0,a.sp.z);g.rotation.set(0,-Math.PI/2,0);n.st='stage';n.w=pause2(a)*.6;return;}
+  walk2(a,a.sp.x>28.2?27.4:a.sp.x,a.sp.z);n.st='back';}
+function pause2(a){const base=({a_bob:14,a_duck:12,a_mayor:22,a_tom:18,a_man:5})[a.def.id]||14;return rand(base*.6,base*1.3)*Math.max(.45,1-Math.max(0,clk.day-8)*.1);}
+const speed2=a=>(({a_bob:1.05,a_duck:1.2,a_mayor:.95,a_tom:.9,a_man:1.4})[a.def.id]||1)*(a.n.boost>0?1.6:1)*(N2.out?1.35:1);
+const R2={hall:[25.5,6],arch:[16.4,6],dining:[7,7.8],back:[-4,-9.6],door:[-10.95,-9.75],till:[3.75,3.3]};
+const ROUTE2=['hall','arch','dining','back','door'];
+function walk2(a,x,z){const g=a.c.g;let sx=g.position.x,sz=g.position.z;const pre=[];if(sx>28.2&&sz>0&&sz<12){pre.push([27.4,sz]);sx=27.4;}
+  const p=navPath(sx,sz,x,z)||[[x,z]];a.n.path=[...pre,...p].map(q=>new V3(q[0],0,q[1]));}
+function move2(a,dt,sp){const g=a.c.g,P=a.n.path;if(!P.length)return true;const tg=P[0],dx=tg.x-g.position.x,dz=tg.z-g.position.z,d=Math.hypot(dx,dz);
+  if(d<.1){P.shift();return !P.length;}const s=Math.min(d,sp*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;
+  const on=g.position.x>28.25&&g.position.x<32&&g.position.z>.2&&g.position.z<11.8;a.wt=(a.wt||0)+dt*sp;
+  g.position.y=(on?.6:0)+Math.abs(Math.sin(a.wt*5.5))*.07;let yaw=Math.atan2(dx,dz),dr=yaw-g.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));g.rotation.y+=dr*Math.min(1,dt*8);g.rotation.z=Math.sin(a.wt*5.5)*.06;
+  return false;}
+const _sv=new V3();
+function seen2(a){const g=a.c.g;_sv.set(g.position.x,1.4,g.position.z);
+  if(camMode){const [n,p]=CAMS[camIdx];if(Math.hypot(p[0]-_sv.x,p[2]-_sv.z)>26)return false;const v=_sv.clone().project(secCam);if(v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<1)return !blocked2(new V3(...p),_sv);return false;}
+  if(!me||!alive)return false;const d=Math.hypot(me.pos.x-_sv.x,me.pos.z-_sv.z);if(d>16)return false;const v=_sv.clone().project(camera);if(!(v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<1))return false;return !blocked2(headPos(),_sv);}
+const _ray=new THREE.Raycaster();
+function blocked2(from,to){const dir=to.clone().sub(from),d=dir.length();_ray.set(from,dir.normalize());_ray.far=d-.4;return _ray.intersectObjects(wallMeshes,false).length>0||(N2.door&&N2.doorMesh&&_ray.intersectObject(N2.doorMesh,true).length>0);}
+function jumpscare(a){if(N2.scare||!alive)return;const g0=a.c.g,ry=g0.rotation.y;g0.rotation.set(0,0,0);g0.position.set(0,0,0);g0.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(g0);g0.rotation.y=ry;N2.scare={a,t:0,h:Math.max(1,bb.max.y)};if(camMode)closeCams(false);if(termOpen)closeTerm(true);if(BP.on)closeBP();
+  playSfx('glitch',1,.6);playSfx('shock',.6,.7);noise(1.2,900,.4,1);shakeT=1.2;odd(40);}
+function updateScare(dt){const s=N2.scare;if(!s)return;s.t+=dt;const g=s.a.c.g;const f=new V3();camera.getWorldDirection(f);f.y=0;f.normalize();
+  g.position.copy(camera.position).addScaledVector(f,1.35+Math.max(0,.6-s.t*2));g.position.y=camera.position.y-(s.h-.3)+Math.sin(s.t*60)*.03;g.rotation.set(0,Math.atan2(-f.x,-f.z),Math.sin(s.t*45)*.08);
+  if(!N2.sLight){N2.sLight=new THREE.PointLight(0xfff2e0,0,6,1.4);N2.sLight.userData.noDim=true;scene.add(N2.sLight);}N2.sLight.position.copy(camera.position).addScaledVector(f,.3);N2.sLight.position.y+=.25;N2.sLight.intensity=s.t<1.2?(Math.random()<.85?14:3):0;
+  if(s.t>.95&&alive){N2.scareDone=true;die('scare');}if(s.t>1.3){sendHome(s.a,true);N2.scare=null;N2.sLight.intensity=0;}}
+
+// ---- per-animatronic night brains
+function updateAnim2(a,dt){if(!a.n)sendHome(a,true);const n=a.n,g=a.c.g,id=a.def.id;
+  if(!animActive(a)){if(n.st!=='stage')sendHome(a,true);return;}
+  n.boost=Math.max(0,(n.boost||0)-dt);const sp=speed2(a);
+  if(id==='a_man'&&n.st!=='stage'&&n.st!=='back'&&seen2(a))return; // he only moves when nobody is looking
+  switch(n.st){
+    case 'stage':n.w-=dt;if(n.w<=0){if(id==='a_tom'){walk2(a,...R2.till);n.goal='till';}else{n.node=0;n.goal=ROUTE2[0];walk2(a,...R2[n.goal]);}n.st='go';odd(25);}break;
+    case 'go':
+      if(id==='a_duck'&&N2.lure&&n.goal!=='lure'){walk2(a,N2.lure.x,N2.lure.z);n.goal='lure';}
+      if(move2(a,dt,sp)){if(n.goal==='door'){n.st='door';n.doorT=id==='a_man'?rand(2.5,4):rand(5,8);n.closedT=0;toast2('door'+id,'You hear something right outside the office door...',12);}
+        else if(n.goal==='till'){n.st='steal';n.stealT=0;n.leave=rand(30,45);}
+        else{n.st='hold';n.w=n.goal==='lure'?rand(6,10):pause2(a);}}break;
+    case 'hold':n.w-=dt;if(n.w<=0){if(n.goal==='lure'){let best=0,bd=1e9;ROUTE2.forEach((k,i)=>{const d=Math.hypot(R2[k][0]-g.position.x,R2[k][1]-g.position.z);if(d<bd){bd=d;best=i;}});n.node=best;}else n.node=Math.min((n.node||0)+1,ROUTE2.length-1);
+      n.goal=ROUTE2[n.node];walk2(a,...R2[n.goal]);n.st='go';}break;
+    case 'door':n.doorT-=dt;if(N2.door){n.closedT+=dt;if(n.closedT>(id==='a_man'?22:3.5)){sendHome(a);if(id==='a_mayor')N2.music=Math.max(N2.music,60);playSfx('knock',.7,.8);}}
+      else if(n.doorT<=0){if(playerInOffice())jumpscare(a);else{n.st='hunt';n.huntT=0;n.give=25;}}break;
+    case 'rush':if(move2(a,dt,sp*2.4)){n.st='door';n.doorT=2.2;n.closedT=0;}break;
+    case 'hunt':n.give-=dt;n.huntT-=dt;if(n.huntT<=0&&me){n.huntT=1;walk2(a,me.pos.x,me.pos.z);}move2(a,dt,sp*1.15);if(n.give<=0)sendHome(a);break;
+    case 'steal':n.stealT+=dt;g.rotation.y=Math.PI;if(n.stealT>4){n.stealT=0;addMoney(-6);playSfx('cash',.4,.7);toast2('tom','💸 Entrepreneur Tom is in the till! -$6 a grab. ZAP him on CAM 2.',10);}n.leave-=dt;if(n.leave<=0)sendHome(a);break;
+    case 'back':if(move2(a,dt,sp*1.2)){g.position.set(a.sp.x,a.sp.x>28.2?.6:0,a.sp.z);g.rotation.set(0,-Math.PI/2,0);n.st='stage';n.w=pause2(a)*1.2;}break;
+    case 'stun':n.stun-=dt;g.rotation.z=Math.sin(performance.now()*.05)*.12;if(n.stun<=0)sendHome(a);break;}
+  // too close to the player (anywhere but behind a closed office door) = caught
+  if(lethal(a)&&alive&&me&&!N2.scare&&['go','hold','hunt','door','rush'].includes(n.st)){const d=Math.hypot(me.pos.x-g.position.x,me.pos.z-g.position.z);if(d<1.05&&!(playerInOffice()&&N2.door))jumpscare(a);}}
+function camZap(){if(!camMode||!powerNight()||N2.out)return;if(N2.zapCD>0){toast2('zap','Zap is recharging...',1);return;}N2.zapCD=4;N2.power=Math.max(0,N2.power-6);staticT=.4;noise(.5,3000,.4,.4);playSfx('shock',.5,1.2,0,.6);
+  let hit=0;const [nm,p]=CAMS[camIdx];for(const a of stageAnims){if(!a.n||!animActive(a)||a.n.st==='stage'||a.n.st==='back')continue;const g=a.c.g;if(Math.hypot(g.position.x-p[0],g.position.z-p[2])>14||!seen2(a))continue;
+    if(a.def.id==='a_man'){a.n.boost=10;toast('...he liked that.');hit++;continue;}a.n.st='stun';a.n.stun=1.8;hit++;}
+  toast(hit?'⚡ Zapped! It\'s heading back to the stage.':'⚡ Nothing in view to zap. (-6% power)');}
+function camLure(){if(!camMode||!powerNight()||N2.out)return;const tg=CAMS[camIdx][2];N2.lure={x:tg[0],z:tg[2],t:22};N2.power=Math.max(0,N2.power-4);playSfx('squeeze',.7,.55);setTimeout(()=>playSfx('squeeze',.6,.7),250);toast('🔊 Squeaky toy playing on '+CAMS[camIdx][0]+'. Ducky loves that.');}
+
+// ---- the night HUD (also on the cameras)
+{const st=document.createElement('style');st.textContent=`#n2{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:26;display:flex;gap:14px;align-items:center;font:bold 13px Consolas,monospace;color:#e8ffe8;background:rgba(0,0,0,.6);padding:7px 12px;border:1px solid #5cff7a55;pointer-events:none}
+  #n2 .bar{display:inline-block;width:90px;height:10px;border:1px solid #9fe8a8;vertical-align:middle;margin-left:6px}#n2 .bar i{display:block;height:100%;background:#5cff7a}#n2 .low i{background:#ff4040}
+  #n2btns{position:absolute;left:22px;top:64px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}#n2.cam{top:62px;left:auto;right:20px;transform:none}#n2btns button{background:rgba(10,25,10,.8);border:1px solid #5cff7a;color:#cfe;font:bold 12px Consolas,monospace;padding:8px 10px;cursor:pointer}#n2btns button:active{background:#5cff7a;color:#041}`;document.head.appendChild(st);
+  const h=document.createElement('div');h.id='n2';h.className='hidden';document.body.appendChild(h);
+  const b=document.createElement('div');b.id='n2btns';b.style.display='none';b.innerHTML='<button id="n2door">🚪 DOOR (Q)</button><button id="n2zap">⚡ ZAP (Z)</button><button id="n2lure">🔊 LURE (L)</button><button id="n2wind">🎵 WIND (hold W)</button>';$('cams').appendChild(b);
+  $('n2door').onclick=()=>setDoor(!N2.door);$('n2zap').onclick=camZap;$('n2lure').onclick=camLure;
+  $('n2wind').onmousedown=()=>N2.winding=true;addEventListener('mouseup',()=>N2.winding=false);
+  addEventListener('keydown',e=>{if(e.repeat||!ACT.two)return;if(e.code==='KeyQ'&&(camMode||(G.active&&!uiBusy())))toggleDoor();if(!camMode)return;if(e.code==='KeyZ')camZap();if(e.code==='KeyL')camLure();if(e.code==='KeyW')N2.winding=true;});
+  addEventListener('keyup',e=>{if(e.code==='KeyW')N2.winding=false;});}
+function hud2(){const on=powerNight();$('n2').classList.toggle('hidden',!on);$('n2').classList.toggle('cam',camMode);$('n2btns').style.display=on?'flex':'none';if(!on)return;
+  const mayor=clk.day>=9&&stageAnims.some(a=>a.def.id==='a_mayor');$('n2wind').style.display=mayor?'':'none';$('n2lure').style.display=clk.day>=8&&stageAnims.some(a=>a.def.id==='a_duck')?'':'none';$('n2zap').style.display=clk.day>=8?'':'none';
+  const use=1+(camMode?1:0)+(N2.door?2:0);
+  $('n2').innerHTML=`<span>POWER ${Math.ceil(N2.power)}%<span class="bar ${N2.power<25?'low':''}"><i style="width:${N2.power}%"></i></span></span><span>USE ${'▮'.repeat(use)}${'▯'.repeat(4-use)}</span><span>DOOR ${N2.door?'<b style="color:#ff6b6b">SHUT</b>':'OPEN'}</span>${mayor?`<span>🎵<span class="bar ${N2.music<30?'low':''}"><i style="width:${N2.music}%"></i></span></span>`:''}<span>⛽ ${ACT.fuel||0}</span>`;}
+
+// ---- bombers (Day 6+): Crust & Co.'s owner made bail
+const BOMB_SPOTS=[{x:-6,z:13.4},{x:10,z:13.4},{x:-13.2,z:13.4},{x:4.9,z:13.3},{x:22.5,z:13.4},{x:28.5,z:13.1},{x:44.9,z:10,east:true}];
+const bombs=[];
+function dynamite(){const g=new THREE.Group();const red=M({color:0xb3261e,roughness:.6});for(const [x,y] of [[-.05,0],[.05,0],[0,.08]]){const c=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.34,10),red);c.rotation.z=Math.PI/2;c.position.set(0,y,x);g.add(c);}
+  const tape=new THREE.Mesh(new THREE.BoxGeometry(.06,.2,.2),M({color:0x222222}));g.add(tape);const tm=new THREE.Mesh(new THREE.BoxGeometry(.12,.06,.1),M({color:0x1a1a1a}));tm.position.y=.13;g.add(tm);
+  const led=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),new THREE.MeshBasicMaterial({color:0xff2020}));led.position.set(.04,.17,0);g.add(led);g.userData.led=led;return g;}
+function spawnBomber(){if(arsonists.filter(p=>p.bomber).length>=2)return null;odd(30);
+  const p=spawnNPC('Bomber','arson',RIVAL_DOOR[0]+rand(-1,1),RIVAL_DOOR[1],'arson');p.arson=true;p.bomber=true;p.state='cross';arsonists.push(p);
+  const sp=pick(BOMB_SPOTS);p.spot=sp;goTo(p,sp.east?[[30,35],[47,22],[sp.x,sp.z]]:[[sp.x*.5,35],[sp.x,20],[sp.x,sp.z]],sp.east?-Math.PI/2:Math.PI);
+  const d=dynamite();d.position.set(0,-.72,.06);p.mesh.userData.rArm.add(d);p.dyn=d;
+  sting();toast(!spawnBomber.seen?'💣 A BOMBER is crossing from Crust & Co.! Shoot him before he plants it.':'💣 Another bomber is coming!');spawnBomber.seen=true;return p;}
+function updateBomber(p,dt){if(p.dead||p.down)return;p.t+=dt;
+  if(p.state==='cross'&&arrived(p)){p.state='plant';p.t=0;}
+  if(p.state==='plant'){p.mesh.userData.rArm.rotation.x=-Math.min(1,p.t/1.5)*1.2;if(p.dyn)p.dyn.userData.led.visible=Math.floor(p.t*6)%2===0;
+    if(p.t>3){const ang=p.facing,x=p.pos.x+Math.sin(ang)*.55,z=p.pos.z+Math.cos(ang)*.55;if(p.dyn){p.dyn.parent.remove(p.dyn);p.dyn=null;}plantBomb(x,z,16);p.state='flee';p.run=true;
+      goTo(p,p.spot.east?[[47,22],[30,35],[RIVAL_DOOR[0],RIVAL_DOOR[1]]]:[[p.spot.x,20],[RIVAL_DOOR[0],36],[RIVAL_DOOR[0],RIVAL_DOOR[1]]]);}}
+  if(p.state==='flee'&&arrived(p))removeArsonist(p);}
+function plantBomb(x,z,fuse){const g=dynamite();g.scale.setScalar(1.7);g.position.set(x,.1,z);g.rotation.y=rand(0,6);scene.add(g);const prox=proxy(.6,.5,.6,x,0,z);station('bomb','Bomb! (click to cut the wire)',prox);
+  const b={g,prox,x,z,t:fuse,beep:0};prox.userData.station.bomb=b;bombs.push(b);sting();toast('💣 A bomb was planted outside! Run over and click it to cut the wire before it blows.');return b;}
+function removeBomb(b){scene.remove(b.g);scene.remove(b.prox);const si=stations.indexOf(b.prox.userData.station);if(si>=0)stations.splice(si,1);const i=bombs.indexOf(b);if(i>=0)bombs.splice(i,1);}
+function defuse(b){if(!me||Math.hypot(me.pos.x-b.x,me.pos.z-b.z)>2.4){toast('Get closer to cut the wire.');return;}removeBomb(b);playSfx('click',.8);setTimeout(()=>playSfx('click',.8,.8),120);addMoney(15);cash();toast('✂ Wire cut! Officer Dale pays $15 for every defused bomb.');}
+function updateBombs(dt){for(const b of [...bombs]){b.t-=dt;b.beep-=dt;const fast=b.t<5;if(b.beep<=0){b.beep=fast?.25:1;tone(fast?2200:1700,fast?2200:1700,.06,'square',.03);}b.g.userData.led.visible=b.beep>(fast?.12:.5);
+  if(b.t<=0){removeBomb(b);const pos=new V3(b.x,.3,b.z);explode(pos,null);setTimeout(()=>explode(pos.clone().add(new V3(rand(-1,1),0,rand(-1,1))),null),180);addMoney(-40);toast('💥 BOOM. Repair bill: -$40.');}}}
+function killBomber(p,point,dir){if(p.dead)return;const lit=p.state==='plant';killNPC(p,point,dir);addMoney(25);cash();toast('Bomber down. The police pay a $25 bounty.');
+  if(p.dyn){p.dyn.parent&&p.dyn.parent.remove(p.dyn);p.dyn=null;}if(lit){plantBomb(p.pos.x+rand(-.3,.3),p.pos.z+rand(-.3,.3),5);toast('He dropped it LIT! Cut the wire, quick!');}
+  const i=arsonists.indexOf(p);if(i>=0)arsonists.splice(i,1);setTimeout(()=>{if(npcs.includes(p))removeNPC(p);},20000);}
+
+// ---- the health inspector (Day 8+)
+const INSP_PTS=[[0,8],[6,-2.6],[-6,-9.6],[24,6],[30,-1.5],[8,8]];
+function spawnInspector(){const p=spawnNPC('Health Inspector',true,4+rand(-.5,.5),28,null);p.insp=true;p.state='enter';p.i=0;goTo(p,[[4,14.5],[4,10.5],[4,8.5]]);
+  const cb=new THREE.Mesh(new THREE.BoxGeometry(.22,.3,.02),M({color:0x9a7a4a,roughness:.8}));cb.position.set(0,-.62,.1);cb.rotation.x=-.6;p.mesh.userData.lArm.add(cb);
+  playSfx('ding',.7,.8);toast('📋 The HEALTH INSPECTOR just walked in! Clean up before he finishes his tour.');objective('The health inspector is touring the building. Clean up: mop puddles, kill rats, put out fires, hide the... mess.');}
+function messCount(){const dead=npcs.filter(n=>n.dead).length,br=panes.filter(p=>p.broken).length;
+  return {list:[[puddles.length,'puddles'],[rats.length*2,'rats'],[fires.length*3,'fires'],[Math.min(decals.length,8),'stains'],[dead*5,'bodies'],[br,'broken windows'],[Math.min(gibs.length,6),'"body parts"']].filter(q=>q[0]>0),
+    get total(){return this.list.reduce((s,q)=>s+q[0],0);}};}
+function updateInspector(p,dt){if(p.dead||p.down)return;p.t+=dt;
+  if(p.state==='enter'&&arrived(p)){p.state='walk';goTo(p,[INSP_PTS[0]]);}
+  else if(p.state==='walk'&&arrived(p)){p.state='look';p.t=0;}
+  else if(p.state==='look'&&p.t>3){p.i++;if(p.i<INSP_PTS.length){p.state='walk';goTo(p,[INSP_PTS[p.i]]);}else{p.state='grade';gradeInspection(p);}}
+  else if(p.state==='leave'&&arrived(p))removeNPC(p);}
+function gradeInspection(p){const m=messCount(),t=m.total;let lines,after;
+  if(t<=2){lines=['Spotless. Well... spotless enough.','Grade A. Here, the county gives a $20 clean-kitchen award.'];addMoney(20);}
+  else if(t<8){const f=t*5;lines=['I found: '+m.list.map(q=>q[1]).join(', ')+'.','Grade B. Fine: $'+f+'. Clean it up.'];addMoney(-f);}
+  else{ACT.strikes=(ACT.strikes||0)+1;lines=['I found: '+m.list.map(q=>q[1]).join(', ')+'.','This is a disgrace. Grade F. Fine: $60.','That\'s strike '+ACT.strikes+' of 3.'+(ACT.strikes>=3?' You are CLOSED tomorrow.':'')];addMoney(-60);if(ACT.strikes>=3){ACT.closed=clk.day+1;ACT.strikes=0;}}
+  dialog('Health Inspector',lines,()=>{objective('');});p.state='leave';goTo(p,[[4,10.5],[4,14.5],[4,29]]);}
+
+// ---- what each Act 2 morning brings
+function storyMorning2(day){
+  // the loan: pay up or lose an animatronic
+  if(ACT.loan&&day>=7){if(money<0){ACT.debt=(ACT.debt||0)+1;if(ACT.debt>=2){const pool=stageAnims.filter(a=>a.def.id!=='a_man').sort((a,b)=>b.def.price-a.def.price);if(pool.length){const a=pool[0];sellAnim(a.def);ACT.debt=0;toast('🏦 You missed two loan payments. The town repossessed '+a.def.name+'.');}}else toast('🏦 You\'re in debt. Miss another payment and the town takes an animatronic.');}else ACT.debt=0;}
+  if(ACT.closed===day){toast('🚫 CLOSED TODAY by the health department. No customers.');objective('Closed today by the health department. Clean up and get ready for tomorrow.');}
+  if(day===6&&!ACT.bombers){rival.userData.tape.visible=false;rival.userData.glow.color.setHex(0x3fff8a);
+    note('paper',4,.0,13.1,'The Daily Crumb',[
+      "CRUST & CO. OWNER MAKES BAIL. The man behind the Route 9 arsons walked out of county lockup yesterday. His restaurant reopened the same afternoon.",
+      "DYNAMITE MISSING FROM QUARRY. Forty sticks of mining dynamite were stolen overnight from the Route 9 quarry. Police have no suspects. (They have one suspect.)",
+      "(Someone has drawn a little bomb next to the Pizzaplex ad.)"],
+      ()=>{ACT.bombers=true;ACT.bombT=25;if(!ACT.gunGiven){ACT.gunGiven=true;ammo+=12;const g=new Item('gun',me.pos.x,1.3,me.pos.z);if(!held&&!tool&&!heldGib)held=g;else dropFront(g,0);toast('🔫 Dale left you a revolver and 12 rounds.');}
+        objective('BOMBERS will cross the road from Crust & Co. Shoot them before they plant (click with the revolver). If one gets planted, run over and click it to cut the wire. Ammo: Shop → SAFETY.');});
+    note('letter',2.7,1.08,4.0,'A letter from the Mayor',[
+      "Congratulations on the new place! One small thing.",
+      "The town 'paid' for the build... as a LOAN. Repayments come out every morning from tomorrow. They go up a little each day.",
+      "Miss two in a row and we'll take one of your animatronics as collateral. Nothing personal.",
+      "Also, the power company won't hook up the new wing until next month. From tonight the building runs on a generator overnight. Keep it fuelled (Shop → SAFETY).",
+      "P.S. The county health inspector starts visiting on Day 8. Surprise visits. Keep it clean."],
+      ()=>{ACT.loan=true;});
+    objective('There\'s a newspaper on the doormat and a letter on the order desk.');}
+  if(day===7&&!ACT.freeNote)note('letter',2.7,1.08,4.0,"Rick's Animatronic Service",[
+      "Hi! Rick from the animatronic company. Your units are now in FREE-ROAM MODE at night. They walk around to keep their servos loose. Totally normal!",
+      "Just don't let them into the office. They get... confused after dark. Close the office door (Q) when one is outside it. The door eats power.",
+      "Tips: #1 Ducky follows sounds (LURE on the cameras). Every unit can be ZAPPED back to the stage. Entrepreneur Tom has 'business instincts', so watch the till.",
+      "The Mayor's music box needs winding from Night 9, from the cameras. If it runs down, he gets very political.",
+      "Free-roam starts tomorrow night. Good luck! - Rick"],()=>{ACT.freeNote=true;});
+  if(day>=8){ACT.inspAt=rand(10.5*60,16.5*60);}}
+
+// ---- every frame
+function updateAct2Hard(dt,t){if(!ACT.two||!me)return;if(!N2.doorMesh)buildAct2Hard();
+  const key=clk.night?'n'+clk.day:'d'+clk.day;if(key!==N2.key){N2.key=key;if(clk.night&&clk.day>=7)beginNight2();else{N2.out=false;setDoor(false,true);for(const a of stageAnims)sendHome(a,true);}}
+  updateBombs(dt);updateScare(dt);hud2();if(N2.doorMesh){const ty=N2.door?0:2.55,y=N2.doorMesh.position.y;N2.doorMesh.position.y=y+(ty-y)*Math.min(1,dt*14);}
+  if(!clk.night){ // day threats
+    if(ACT.bombers&&clk.min>=9.5*60&&clk.min<20.5*60&&ACT.closed!==clk.day&&!shiftBusy){ACT.bombT=(ACT.bombT??60)-dt;if(ACT.bombT<=0){ACT.bombT=clk.day>=8?rand(45,80):rand(70,110);spawnBomber();}}
+    if(clk.day>=8&&ACT.inspAt&&clk.min>=ACT.inspAt&&ACT.inspDay!==clk.day&&ACT.closed!==clk.day){ACT.inspDay=clk.day;spawnInspector();}
+    return;}
+  if(!powerNight())return;
+  if(BP.on)return; // building freezes the night (the clock too)
+  N2.zapCD=Math.max(0,N2.zapCD-dt);if(N2.lure){N2.lure.t-=dt;if(N2.lure.t<=0)N2.lure=null;}
+  if(!N2.out){N2.power-=dt*(.09+(camMode?.12:0)+(N2.door?.45:0));if(N2.power<=0)powerOut();}
+  if(N2.out){lightMul=0;}
+  if(N2.gauge)N2.gauge.material.color.setHex(N2.power>50?0x7dff8a:N2.power>20?0xffd21f:0xff3030);
+  const mayor=stageAnims.find(a=>a.def.id==='a_mayor');
+  if(mayor&&animActive(mayor)){if(N2.winding&&camMode)N2.music=Math.min(100,N2.music+dt*24);else N2.music-=dt*1.15;
+    if(N2.music<=0&&mayor.n&&!['rush','door','hunt'].includes(mayor.n.st)){N2.music=0;walk2(mayor,...R2.door);mayor.n.st='rush';toast('🎵 The music box ran out! The MAYOR is coming. SHUT THE DOOR.');odd(40);}}
+  for(const a of stageAnims)updateAnim2(a,dt);
+  if(clk.min>=6*60-1&&alive&&!shiftBusy&&!N2.scare){toast('🕕 6 AM! You survived Night '+clk.day+'.');N2.fails=0;doorLocked=true;setDoor(false,true);completeShift();}}
 
 // ---------------------------------------------------------------- title screen: letters fly in from every side, a chunky 3D face, title song
 {const dirs=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[1,-1],[-1,1]];let i=0;
@@ -3376,7 +3599,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   updateCams(dt,t);updateBP(dt,t);updateMusic();if(me||loop.title.classList.contains('hidden'))renderer.render(scene,camMode?secCam:BP.on?BP.cam:camera);}
 loop.title=$('title');
 requestAnimationFrame(loop);
-window.__ST={saveData:()=>saveData(),applySave:d=>applySave(d),saveGame:()=>saveGame(),readSave:()=>readSave(),get D5(){return D5},day5Live:()=>day5Live(),die:k=>die(k),respawn:()=>respawn(),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),igniteAnywhere:(x,z)=>fireAnywhere(()=>igniteFire(x,z,.9)),glitch:i=>glitch(stageAnims[i]),foodFight:r=>foodFight(r),PARKED,crossingCustomer:c=>crossingCustomer(c),get fight(){return LIFE.fight},carryNPC:n=>carryNPC(n),releaseNPC:s=>releaseNPC(s),get heldNPC(){return heldNPC},hitNPC:(n)=>hitNPC(n,null,'x'),serveTo:p=>serveTo(p),setHeld:it=>{held=it;},puddles,knockDown:(n,s)=>knockDown(n,s,null),setNight:n=>setNight(n),spawnNPC:(...a)=>spawnNPC(...a),get creep(){return creep},get tut(){return tut},set tut(v){tut=v},get door(){return doorLocked},set door(v){doorLocked=v},get cop(){return cop},get shopTab(){return shopTab},WAITS,SLOTS,ACT,arsonists,stageAnims,STAGE_SPOTS,storyMorning,startFinale,startMontage,buildAct2,spawnArsonist,placeAnim,ANIMS,MAN_DEF,acceptMan,deliverMan,get ammo(){return ammo},set ammo(v){ammo=v},get MONT(){return MONT},talkCopGun,installSprinklers,sprinklerHeads,clk,setDay:(d)=>{clk.day=d;},addMoney:(v)=>addMoney(v),get money(){return money},rival,notes,readNote,fireGun,openShop,renderShop,setShopTab:(t)=>{shopTab=t;},shopTabs,updateMontage};
+window.__ST={N2,bombs,get powerNight(){return powerNight()},spawnBomber:()=>spawnBomber(),spawnInspector:()=>spawnInspector(),plantBomb:(x,z,f)=>plantBomb(x,z,f),setDoor:v=>setDoor(v),refuel:()=>refuel(),camZap:()=>camZap(),camLure:()=>camLure(),jumpscare:i=>jumpscare(stageAnims[i]),messCount:()=>messCount(),get arsonists(){return arsonists},saveData:()=>saveData(),applySave:d=>applySave(d),saveGame:()=>saveGame(),readSave:()=>readSave(),get D5(){return D5},day5Live:()=>day5Live(),die:k=>die(k),respawn:()=>respawn(),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),igniteAnywhere:(x,z)=>fireAnywhere(()=>igniteFire(x,z,.9)),glitch:i=>glitch(stageAnims[i]),foodFight:r=>foodFight(r),PARKED,crossingCustomer:c=>crossingCustomer(c),get fight(){return LIFE.fight},carryNPC:n=>carryNPC(n),releaseNPC:s=>releaseNPC(s),get heldNPC(){return heldNPC},hitNPC:(n)=>hitNPC(n,null,'x'),serveTo:p=>serveTo(p),setHeld:it=>{held=it;},puddles,knockDown:(n,s)=>knockDown(n,s,null),setNight:n=>setNight(n),spawnNPC:(...a)=>spawnNPC(...a),get creep(){return creep},get tut(){return tut},set tut(v){tut=v},get door(){return doorLocked},set door(v){doorLocked=v},get cop(){return cop},get shopTab(){return shopTab},WAITS,SLOTS,ACT,arsonists,stageAnims,STAGE_SPOTS,storyMorning,startFinale,startMontage,buildAct2,spawnArsonist,placeAnim,ANIMS,MAN_DEF,acceptMan,deliverMan,get ammo(){return ammo},set ammo(v){ammo=v},get MONT(){return MONT},talkCopGun,installSprinklers,sprinklerHeads,clk,setDay:(d)=>{clk.day=d;},addMoney:(v)=>addMoney(v),get money(){return money},rival,notes,readNote,fireGun,openShop,renderShop,setShopTab:(t)=>{shopTab=t;},shopTabs,updateMontage};
 window.__PZ={Item,SLOTS,wallMeshes,paintMats,get paintHover(){return paintHover},fires,rats,panes,igniteFire:(x,z,s)=>igniteFire(x,z,s),spawnRat,blowTank,explode,get grease(){return grease},set grease(v){grease=v},get extSpray(){return extSpray},navPath:(a,b,c,d)=>navPath(a,b,c,d),NAV,inv,openShop,closeShop,get musCur(){return musCur},get musLoaded(){return Object.keys(musBuf)},secCam,setCam:i=>setCam(i),spawnCop,talkCop,get cop(){return cop},get shockReady(){return shockReady},startRampage,shockAt,get dlg(){return dlg},BP,builds,openBP,closeBP,CATALOG,placeBuild,get appeal(){return appeal()},clk,completeShift,toggleLock,get tut(){return tut},get creep(){return creep},npcs,staff,hire:r=>hire(r),takeOrder:p=>takeOrder(p),openTerm,get money(){return money},addMoney:v=>addMoney(v),get sfx(){return {loaded:Object.keys(sfxBuf),hum:humGain?+humGain.gain.value.toFixed(2):null}},openCams,setCam:i=>setCam(i),get camMode(){return camMode},GR,die:k=>die(k),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),gibs,people,colliders,G,camera,items,interactE,primary,throwHeld,orders,get tool(){return tool},get held(){return held},get me(){return me}};
 </script>
 </body>

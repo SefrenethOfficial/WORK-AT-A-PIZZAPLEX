@@ -18,6 +18,9 @@ A three.js browser game. You're the only employee at a run-down pizzeria on Rout
   - **Day 9:** the arsonists are back, and faster.
   - **Day 10:** armed **pizza robbers** hold up the till and shoot back.
 
+## Arcade
+- **240 BITS PER MILE** (office PC → [5] ARCADE): drive a purple car down a pixel highway for one song (1:20). Dodge traffic, skim past cars for CLOSE combos, grab pizza slices. Your best score is saved, and a good run pays a little cash.
+
 ## Save files
 - The game **autosaves** at the start of every shift and after the rebuild.
 - **Continue** on the title screen picks up from the last autosave.

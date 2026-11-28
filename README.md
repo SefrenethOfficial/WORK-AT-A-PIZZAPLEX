@@ -6,6 +6,8 @@ A three.js browser game. You're the only employee at a run-down pizzeria on Rout
 
 ## The story so far
 - **Days 1–4:** take orders, make pizzas, hire staff, and buy attractions, paint and floors on the office PC. Watch out for rats, grease fires, cultists and Crust & Co. across the road.
+- **Day 2 onwards:** pizza bandits run in to steal pizzas. Arsonists come thick and fast from Day 4.
+- **LOT DEFENCE** (shop → Blueprint → LOT): put cones, speed bumps, grease puddles and alarm bells on the parking lot. The new pizzeria unlocks cart barricades, sprinkler turrets, pizza launchers, Bucket Bob cutouts, floodlights, rat pits and tip jars.
 - **Day 5:** survive until 9:00 PM.
 - **Act 2:** a brand new Pizzaplex with a show hall, party rooms and animatronics to buy. Then it gets harder:
   - **Day 6:** Crust & Co.'s owner makes bail and sends **bombers**. Shoot them, or cut the wire on a planted bomb. The town's loan repayments start.
@@ -13,6 +15,8 @@ A three.js browser game. You're the only employee at a run-down pizzeria on Rout
   - **Night 8:** **free-roam mode**. The animatronics walk at night. Shut the office door (Q), lure Ducky, zap them back to the stage, and watch Tom at the till.
   - **Night 9:** keep the **Mayor's music box** wound.
   - **Day 8:** surprise visits from the **health inspector**.
+  - **Day 9:** the arsonists are back, and faster.
+  - **Day 10:** armed **pizza robbers** hold up the till and shoot back.
 
 ## Save files
 - The game **autosaves** at the start of every shift and after the rebuild.

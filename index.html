@@ -2,13 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Work at a Pizzaplex</title>
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#eee;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;user-select:none}
-  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
   .hidden{display:none!important}
   button{font:inherit;cursor:pointer}
   .btn{background:#c62828;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-weight:600}
@@ -4082,7 +4081,7 @@ function updateLockAndFlash(){const lk=document.pointerLockElement===canvas;if(l
 const inSeatRect=(x,y)=>SEAT.rect&&x>=SEAT.rect.l&&x<=SEAT.rect.r&&y>=SEAT.rect.t&&y<=SEAT.rect.b;
 function seatMouse(){const R=SEAT.rect;if(!R||!inSeatRect(mouse.px,mouse.py))return {x:9,y:9};return {x:(mouse.px-R.l)/(R.r-R.l)*2-1,y:-((mouse.py-R.t)/(R.b-R.t)*2-1)};}
 const _sc=[new V3(),new V3(),new V3(),new V3()];
-function seatRender(dt){updateLockAndFlash();updateTouchUI();const want=!!(me&&alive&&(termOpen||camMode||MG.on||GOT.on)&&!BP.on);if(want&&!SEAT.on)sit();else if(!want&&SEAT.on)stand();
+function seatRender(dt){updateLockAndFlash();const want=!!(me&&alive&&(termOpen||camMode||MG.on||GOT.on)&&!BP.on);if(want&&!SEAT.on)sit();else if(!want&&SEAT.on)stand();
   if(!SEAT.on){renderer.render(scene,camMode?secCam:BP.on?BP.cam:camera);return;}
   const scr=seatScreen();if(!scr){renderer.render(scene,camera);return;}
   // sitting pose
@@ -4109,86 +4108,111 @@ function seatRender(dt){updateLockAndFlash();updateTouchUI();const want=!!(me&&a
   if(camMode){scr.visible=false;secCam.aspect=4/3;secCam.updateProjectionMatrix();renderer.setRenderTarget(SEAT.rt);renderer.render(scene,secCam);renderer.setRenderTarget(null);scr.visible=true;}
   renderer.render(scene,camera);}
 
-// ================================================================ MOBILE / TOUCH SUPPORT
-// left thumb: joystick (walks, or pans the Blueprint view) · right thumb: drag to look, tap to use, hold to keep using
-// buttons for everything that was a key. Mouse + keyboard players see none of this.
-const TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
-if(TOUCH){document.body.classList.add('touch');renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));}
-const TOUCH_UI={joy:null,look:null};
-const fireKey=(code,type='keydown')=>dispatchEvent(new KeyboardEvent(type,{code,key:code,bubbles:true}));
-const tapKey=code=>{fireKey(code,'keydown');setTimeout(()=>fireKey(code,'keyup'),60);};
-{const st=document.createElement('style');st.textContent=`
-  #tc{position:fixed;inset:0;z-index:16;pointer-events:none;display:none}body.touch #tc{display:block}#tc.off{display:none!important}
-  #joy{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.35);display:none}
-  #joyK{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.45);box-shadow:0 2px 8px #0008}
-  #joyHint{position:absolute;left:26px;bottom:26px;width:110px;height:110px;border-radius:50%;border:2px dashed rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font:bold 10px Arial;color:rgba(255,255,255,.45);text-align:center}
-  #tbtns{position:absolute;right:14px;bottom:16px;display:grid;grid-template-columns:repeat(3,58px);gap:9px;pointer-events:auto;direction:rtl}
-  #tbtns button,#ttop button{width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(20,20,28,.55);color:#fff;font:bold 13px Arial;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent;direction:ltr}
-  #tbtns button.big{width:70px;height:70px;font-size:15px;background:rgba(198,40,40,.7)}#tbtns button.on{background:rgba(63,191,90,.75)}#tbtns button:active,#ttop button:active{transform:scale(.92);background:rgba(255,255,255,.35)}
-  #ttop{position:absolute;right:12px;top:88px;display:flex;flex-direction:row;gap:8px;pointer-events:auto}#ttop button{width:46px;height:46px;font-size:16px}
-  body.touch #hint,body.touch #mgbar{display:none!important}
-  #mgTouch{display:none;position:fixed;left:0;right:0;bottom:10px;justify-content:space-between;padding:0 14px;pointer-events:auto;z-index:27}body.touch #mg:not(.hidden) #mgTouch{display:flex}
-  #mgTouch div{display:flex;gap:10px}#mgTouch button{width:76px;height:64px;border-radius:12px;border:2px solid #7a3cff;background:rgba(20,6,40,.75);color:#e8d8ff;font:bold 14px 'PS2P',monospace;touch-action:none}
-  #rotHint{position:fixed;inset:0;z-index:60;background:#120624;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:12px 'PS2P',monospace;text-align:center;padding:20px}
-  @media (orientation:portrait){body.touch #rotHint.need{display:flex}}
-  @media (max-width:760px),(max-height:480px){.box{font-size:11px!important;padding:4px 7px!important}#money{font-size:14px!important}#objective{max-width:46vw!important;font-size:11px!important}
-    #tCard{width:min(92vw,390px)!important;padding:10px 14px!important;max-height:62vh;overflow:auto}#tCard .keys{display:none}#tWrap{gap:8px}#n2{font-size:10px!important;gap:8px!important;padding:5px 8px!important}#n2 .bar{width:52px!important}
-    #term .win{max-width:96vw}#bp .bpPanel,#bpSide{max-height:70vh;overflow:auto}}`;document.head.appendChild(st);
-  const tc=document.createElement('div');tc.id='tc';tc.className='off';tc.innerHTML=`<div id="joyHint">MOVE<br>(drag)</div><div id="joy"><div id="joyK"></div></div>
-    <div id="tbtns"><button class="big" data-k="use">USE</button><button data-k="KeyE">E</button><button data-k="Space">JUMP</button>
-      <button data-k="KeyG">THROW</button><button data-k="run">RUN</button><button data-k="KeyQ" class="q">DOOR</button>
-      <button data-k="KeyT" class="t">🔦</button><button data-k="KeyR" class="r">⟳</button></div>
-    <div id="ttop"><button data-k="Escape">☰</button><button data-k="zin">＋</button><button data-k="zout">－</button><button data-k="KeyM">♪</button></div>`;document.body.appendChild(tc);
-  const mgt=document.createElement('div');mgt.id='mgTouch';mgt.innerHTML='<div><button data-m="ArrowLeft">◀</button><button data-m="ArrowRight">▶</button></div><div><button data-m="ArrowDown">BRAKE</button><button data-m="ArrowUp">BOOST</button></div>';$('mg').appendChild(mgt);
-  for(const b of mgt.querySelectorAll('button')){const c=b.dataset.m;b.addEventListener('touchstart',e=>{e.preventDefault();MGK[c]=true;if(!MG.playing&&MG.over)startMGRun();},{passive:false});b.addEventListener('touchend',e=>{e.preventDefault();MGK[c]=false;},{passive:false});}
-  const rh=document.createElement('div');rh.id='rotHint';rh.innerHTML='<div style="font-size:40px">📱↻</div><div>TURN YOUR PHONE SIDEWAYS</div><div style="color:#c9a8ff;font-size:9px">the Pizzaplex is a landscape kind of place</div>';document.body.appendChild(rh);
-  // buttons
-  let runOn=false;
-  for(const b of tc.querySelectorAll('#tbtns button,#ttop button')){const k=b.dataset.k;
-    b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();
-      if(k==='use'){touchUse(innerWidth/2,innerHeight/2,true);return;}
-      if(k==='run'){runOn=!runOn;keys.ShiftLeft=runOn;b.classList.toggle('on',runOn);return;}
-      if(k==='zin'||k==='zout'){dispatchEvent(new WheelEvent('wheel',{deltaY:k==='zin'?-100:100}));return;}
-      if(k==='Space'){fireKey('Space');return;}
-      tapKey(k);},{passive:false});
-    b.addEventListener('touchend',e=>{e.preventDefault();if(k==='Space')fireKey('Space','keyup');if(k==='use')releaseUse();},{passive:false});}
-  TOUCH_UI.runReset=()=>{runOn=false;keys.ShiftLeft=false;tc.querySelector('[data-k="run"]').classList.remove('on');};}
-function setMouseAt(x,y){mouse.px=x;mouse.py=y;mouse.x=x/innerWidth*2-1;mouse.y=-(y/innerHeight)*2+1;}
-let useHeld=false;
-function touchUse(x,y,center){if(!G.active||uiBusy())return;const fp=G.dist<.35;setMouseAt(fp||center?innerWidth/2:x,fp||center?innerHeight/2:y);aim=findAim();useHeld=true;primary();}
-function releaseUse(){if(!useHeld)return;useHeld=false;dispatchEvent(new MouseEvent('mouseup',{button:0,bubbles:true}));}
-function joySet(dx,dy){const m=Math.hypot(dx,dy),n=Math.min(1,m/56),ax=m?dx/m:0,ay=m?dy/m:0;const k=$('joyK');k.style.transform=`translate(${ax*n*42}px,${ay*n*42}px)`;
-  keys.KeyW=ay*n<-.3;keys.KeyS=ay*n>.3;keys.KeyA=ax*n<-.3;keys.KeyD=ax*n>.3;if(n>.97&&!BP.on)keys.ShiftLeft=true;else if(TOUCH_UI.joyRun)keys.ShiftLeft=false;TOUCH_UI.joyRun=n>.97;}
-function joyEnd(){TOUCH_UI.joy=null;$('joy').style.display='none';keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=false;if(TOUCH_UI.joyRun){keys.ShiftLeft=false;TOUCH_UI.joyRun=false;}}
-canvas.addEventListener('touchstart',e=>{if(!TOUCH)return;e.preventDefault();
-  for(const t of e.changedTouches){const x=t.clientX,y=t.clientY;
-    if(!TOUCH_UI.joy&&x<innerWidth*.42&&y>innerHeight*.35&&(G.active||BP.on)&&(!uiBusy()||BP.on)){TOUCH_UI.joy={id:t.identifier,ox:x,oy:y};const j=$('joy');j.style.display='block';j.style.left=x+'px';j.style.top=y+'px';joySet(0,0);continue;}
-    if(!TOUCH_UI.look)TOUCH_UI.look={id:t.identifier,sx:x,sy:y,lx:x,ly:y,t:performance.now(),moved:false,pressed:false};}},{passive:false});
-canvas.addEventListener('touchmove',e=>{if(!TOUCH)return;e.preventDefault();
-  for(const t of e.changedTouches){const J=TOUCH_UI.joy,L=TOUCH_UI.look;
-    if(J&&t.identifier===J.id){joySet(t.clientX-J.ox,t.clientY-J.oy);continue;}
-    if(L&&t.identifier===L.id){const dx=t.clientX-L.lx,dy=t.clientY-L.ly;L.lx=t.clientX;L.ly=t.clientY;if(Math.hypot(t.clientX-L.sx,t.clientY-L.sy)>12)L.moved=true;
-      if(BP.on){if(L.moved){BP.cx-=dx*BP.h*.0022;BP.cz-=dy*BP.h*.0022;}continue;}
-      if(L.moved&&!L.pressed&&G.active){G.yaw-=dx*.0075;G.pitch=clamp(G.pitch-dy*.0075,-1.2,.9);}}}},{passive:false});
-function touchEnd(e){if(!TOUCH)return;e.preventDefault();
-  for(const t of e.changedTouches){const J=TOUCH_UI.joy,L=TOUCH_UI.look;if(J&&t.identifier===J.id){joyEnd();continue;}
-    if(L&&t.identifier===L.id){TOUCH_UI.look=null;if(L.pressed){releaseUse();continue;}if(L.moved)continue;
-      const x=t.clientX,y=t.clientY;
-      if(BP.on){document.dispatchEvent(new MouseEvent('mousemove',{clientX:x,clientY:y,bubbles:true}));setTimeout(()=>{canvas.dispatchEvent(new MouseEvent('mousedown',{clientX:x,clientY:y,button:0,bubbles:true}));dispatchEvent(new MouseEvent('mouseup',{clientX:x,clientY:y,button:0,bubbles:true}));},30);continue;}
-      if(SEAT.on){if(camMode&&inSeatRect(x,y)){setMouseAt(x,y);shockAt();}continue;}
-      touchUse(x,y,false);setTimeout(releaseUse,80);}}}
-canvas.addEventListener('touchend',touchEnd,{passive:false});canvas.addEventListener('touchcancel',touchEnd,{passive:false});
-// a finger held still on the world = keep using (extinguisher spray, etc.)
-setInterval(()=>{const L=TOUCH_UI.look;if(L&&!L.moved&&!L.pressed&&!BP.on&&!SEAT.on&&G.active&&!uiBusy()&&performance.now()-L.t>300){const fp=G.dist<.35;setMouseAt(fp?innerWidth/2:L.lx,fp?innerHeight/2:L.ly);const a=findAim();if(a||tool||held){L.pressed=true;touchUse(L.lx,L.ly,false);}}},60);
-if(TOUCH){const d=$('dlg');d.style.pointerEvents='auto';d.addEventListener('touchstart',e=>{e.preventDefault();dlgNext();},{passive:false});}
-function updateTouchUI(){if(!TOUCH)return;const tc=$('tc');const playing=!!(me&&G.active);tc.classList.toggle('off',!playing&&!BP.on);
-  const seated=SEAT.on,busy=uiBusy()&&!BP.on;$('joyHint').style.display=(busy||seated)?'none':'';if((busy||seated)&&TOUCH_UI.joy)joyEnd();
-  const show=(sel,on)=>{const b=tc.querySelector(sel);if(b)b.style.display=on?'':'none';};
-  for(const k of ['use','Space','KeyG','run'])show(`[data-k="${k}"]`,!busy&&!seated&&!BP.on);
-  show('[data-k="KeyE"]',!BP.on);show('.q',ACT.two&&(playerInOffice()||camMode));show('.t',clk.night&&!seated&&!BP.on);show('.r',BP.on);
-  show('[data-k="KeyM"]',!BP.on);$('rotHint').classList.toggle('need',!!me);const sh=$('seatHint');if(sh&&sh.dataset.t!=='1'){sh.dataset.t='1';sh.textContent='drag: look around · ＋/－: lean in/out · E: stand up';}}
-// start in fullscreen landscape on phones
-$('playBtn').addEventListener('click',()=>{if(!TOUCH)return;try{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen||(()=>{})).call(d);screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});}catch(e){}});
+// ================================================================ FIRST PLAY: an arcade cabinet in a dark room. INSERT COIN. Click it to reach the title screen.
+const INTRO={on:!store.get('pz_save_v1',''),t:0,coin:-1,scene:null,cam:null,cab:null,scrT:null,scrC:null,face:null,hover:false};
+function buildIntro(){const S=new THREE.Scene();S.background=new THREE.Color(0x04020a);S.fog=new THREE.Fog(0x04020a,4,14);INTRO.scene=S;
+  const cam=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,.05,60);cam.position.set(0,1.55,2.75);INTRO.cam=cam;
+  const M2=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:o.r??.6,metalness:o.m??0,emissive:o.e??0,emissiveIntensity:o.ei??1,map:o.map??null});
+  const mk=(geo,mat,x,y,z,rx=0,ry=0,rz=0,par)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=m.receiveShadow=true;(par||S).add(m);return m;};
+  const T=(w,h,fn)=>{const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;};
+  // room: neon-speckled arcade carpet, a dark wall, faint light strips
+  const carpet=T(512,512,(g,w,h)=>{g.fillStyle='#0d0618';g.fillRect(0,0,w,h);const cols=['#ff3fa4','#3fe0ff','#ffd21f','#8a3cff','#5cff7a'];
+    for(let i=0;i<420;i++){g.fillStyle=cols[i%5];g.globalAlpha=.55;const x=Math.random()*w,y=Math.random()*h,r=2+Math.random()*7;if(i%3===0){g.beginPath();g.arc(x,y,r,0,7);g.fill();}else if(i%3===1){g.fillRect(x,y,r*2,2);}else{g.beginPath();g.moveTo(x,y);g.lineTo(x+r,y+r*1.6);g.lineTo(x-r,y+r*1.6);g.fill();}}g.globalAlpha=1;});
+  carpet.wrapS=carpet.wrapT=THREE.RepeatWrapping;carpet.repeat.set(5,5);
+  mk(new THREE.PlaneGeometry(20,20),M2(0xffffff,{map:carpet,r:.95}),0,0,0,-Math.PI/2);
+  mk(new THREE.PlaneGeometry(20,6),M2(0x120a1e,{r:.9}),0,3,-1.3);
+  for(const x of [-3.2,3.2]){const st=mk(new THREE.BoxGeometry(.06,2.6,.04),M2(0x8a3cff,{e:0x8a3cff,ei:.9}),x,1.6,-1.27);}
+  // silhouettes of other cabinets in the dark
+  for(const [x,ry] of [[-2.2,.25],[2.2,-.25],[-3.6,.5],[3.6,-.5]]){const g=new THREE.Group();g.position.set(x,0,-.55);g.rotation.y=ry;S.add(g);mk(new THREE.BoxGeometry(.75,1.85,.8),M2(0x0b0812,{r:.7}),0,.93,0,0,0,0,g);
+    const s=mk(new THREE.PlaneGeometry(.5,.4),new THREE.MeshBasicMaterial({color:[0x1a3a6a,0x3a1a4a,0x1a4a2a,0x4a2a1a][Math.abs(x*10)%4|0]}),0,1.35,.41,-.15,0,0,g);}
+  // ---- the cabinet
+  const cab=new THREE.Group();S.add(cab);INTRO.cab=cab;
+  const sideArt=T(512,1024,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#2a0d52');gr.addColorStop(1,'#0c0418');g.fillStyle=gr;g.fillRect(0,0,w,h);
+    g.strokeStyle='#ffd21f';g.lineWidth=10;for(let i=0;i<7;i++){g.globalAlpha=.25+i*.08;g.beginPath();g.moveTo(-40,h*.25+i*70);g.bezierCurveTo(w*.3,h*.15+i*70,w*.7,h*.45+i*70,w+40,h*.3+i*70);g.stroke();}g.globalAlpha=1;
+    g.fillStyle='#ff3fa4';g.font='bold 120px Impact,Arial Black';g.save();g.translate(w*.62,h*.92);g.rotate(-Math.PI/2);g.fillText('PIZZAPLEX',0,0);g.restore();
+    g.fillStyle='rgba(255,255,255,.06)';for(let i=0;i<60;i++)g.fillRect(Math.random()*w,Math.random()*h,2,30);});
+  const body=M2(0x150a24,{r:.45}),sideM=M2(0xffffff,{map:sideArt,r:.5}),trim=M2(0x8a3cff,{r:.3,m:.4,e:0x2a0a50,ei:.6}),blackM=M2(0x0a0a0d,{r:.4});
+  // side panels: classic cabinet profile (extruded outline)
+  const prof=new THREE.Shape();prof.moveTo(-.42,0);prof.lineTo(.36,0);prof.lineTo(.36,.98);prof.lineTo(.52,1.02);prof.lineTo(.5,1.14);prof.lineTo(.22,1.28);prof.lineTo(.2,1.95);prof.lineTo(-.06,2.02);prof.lineTo(-.42,2.02);prof.lineTo(-.42,0);
+  for(const x of [-.43,.39]){const geo=new THREE.ExtrudeGeometry(prof,{depth:.04,bevelEnabled:false});const m=new THREE.Mesh(geo,[sideM,trim]);m.rotation.y=Math.PI/2;m.position.set(x,0,0);m.castShadow=true;cab.add(m);
+    // uv-ish: map the art across the panel
+    const pos=geo.attributes.position,uv=geo.attributes.uv;for(let i=0;i<pos.count;i++)uv.setXY(i,(pos.getX(i)+.42)/.94,pos.getY(i)/2.02);uv.needsUpdate=true;}
+  mk(new THREE.BoxGeometry(.8,.98,.74),body,0,.49,0,0,0,0,cab);
+  mk(new THREE.BoxGeometry(.8,.12,.76),blackM,0,.06,.01,0,0,0,cab);
+  mk(new THREE.BoxGeometry(.8,.8,.6),body,0,1.6,-.12,0,0,0,cab);
+  mk(new THREE.BoxGeometry(.8,.12,.5),body,0,1.99,-.16,0,0,0,cab);
+  // T-molding edges
+  for(const x of [-.41,.41])for(const [y,h,z,d] of [[.49,.98,.37,.02],[1.6,.82,.205,.02]])mk(new THREE.BoxGeometry(.02,h,d),trim,x,y,z,0,0,0,cab);
+  // coin door
+  const door=new THREE.Group();door.position.set(0,.55,.371);cab.add(door);
+  mk(new THREE.BoxGeometry(.34,.36,.02),M2(0x2a2a30,{r:.35,m:.8}),0,0,0,0,0,0,door);
+  INTRO.slots=[];for(const x of [-.07,.07]){const sl=mk(new THREE.BoxGeometry(.06,.1,.02),M2(0x111111,{r:.3,m:.7}),x,.06,.012,0,0,0,door);
+    const lt=mk(new THREE.BoxGeometry(.05,.04,.02),M2(0xff2a2a,{e:0xff2020,ei:1.6}),x,-.04,.014,0,0,0,door);INTRO.slots.push(lt);
+    mk(new THREE.BoxGeometry(.008,.06,.025),blackM,x,.06,.016,0,0,0,door);}
+  const coinLbl=T(256,64,(g,w,h)=>{g.fillStyle='#ffd21f';g.font='bold 34px Arial';g.textAlign='center';g.fillText('25¢   25¢',w/2,44);});
+  mk(new THREE.PlaneGeometry(.26,.06),new THREE.MeshBasicMaterial({map:coinLbl,transparent:true}),0,-.11,.013,0,0,0,door);
+  // control panel: angled deck, joystick, buttons
+  const deck=new THREE.Group();deck.position.set(0,1.06,.36);deck.rotation.x=-.32;cab.add(deck);
+  const deckArt=T(512,256,(g,w,h)=>{g.fillStyle='#1a0b30';g.fillRect(0,0,w,h);g.strokeStyle='#ff3fa4';g.lineWidth=6;g.strokeRect(10,10,w-20,h-20);g.fillStyle='#8a3cff';g.font='bold 26px Arial';g.fillText('1 PLAYER',36,h-28);g.fillText('PUSH START',w-210,h-28);});
+  mk(new THREE.BoxGeometry(.8,.04,.36),M2(0xffffff,{map:deckArt,r:.4}),0,0,0,0,0,0,deck);
+  mk(new THREE.CylinderGeometry(.012,.012,.12,10),M2(0x222222,{m:.8,r:.3}),-.2,.07,0,0,0,0,deck);INTRO.stick=mk(new THREE.SphereGeometry(.035,16,12),M2(0xd62828,{r:.25}),-.2,.14,0,0,0,0,deck);
+  mk(new THREE.CylinderGeometry(.04,.045,.012,16),blackM,-.2,.025,0,0,0,0,deck);
+  INTRO.btns=[];[[.02,.04,0xffd21f],[.12,.06,0x3fe0ff],[.22,.04,0x5cff7a],[.06,-.06,0xff3fa4],[.16,-.04,0x8a3cff],[.26,-.06,0xffffff]].forEach(([x,z,c])=>{mk(new THREE.CylinderGeometry(.03,.03,.012,16),blackM,x,.024,z,0,0,0,deck);
+    INTRO.btns.push(mk(new THREE.CylinderGeometry(.024,.024,.02,16),M2(c,{r:.25,e:c,ei:.15}),x,.034,z,0,0,0,deck));});
+  // bezel + CRT screen (canvas)
+  const bez=mk(new THREE.BoxGeometry(.72,.6,.04),blackM,0,1.6,.19,-.14,0,0,cab);
+  const sc=document.createElement('canvas');sc.width=480;sc.height=360;INTRO.scrC=sc;INTRO.scrT=new THREE.CanvasTexture(sc);INTRO.scrT.colorSpace=THREE.SRGBColorSpace;
+  INTRO.screen=mk(new THREE.PlaneGeometry(.6,.45),new THREE.MeshBasicMaterial({map:INTRO.scrT,toneMapped:false}),0,1.6,.214,-.14,0,0,cab);
+  const glass=mk(new THREE.PlaneGeometry(.64,.49),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.08,roughness:.05,metalness:.2}),0,1.6,.224,-.14,0,0,cab);
+  // lit marquee
+  const marq=T(512,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'#3a137a');gr.addColorStop(.5,'#8a3cff');gr.addColorStop(1,'#3a137a');g.fillStyle=gr;g.fillRect(0,0,w,h);
+    g.font='bold 58px Impact,Arial Black';g.textAlign='center';g.lineWidth=8;g.strokeStyle='#14061f';g.strokeText('PIZZAPLEX',w/2,h/2+20);g.fillStyle='#ffd21f';g.fillText('PIZZAPLEX',w/2,h/2+20);
+    g.fillStyle='#fff';g.font='bold 18px Arial';g.fillText('★ ARCADE CLASSIC ★',w/2,h-10);});
+  INTRO.marq=mk(new THREE.PlaneGeometry(.76,.19),new THREE.MeshStandardMaterial({map:marq,emissive:0xffffff,emissiveMap:marq,emissiveIntensity:1.4}),0,1.93,.195,0,0,0,cab);
+  mk(new THREE.BoxGeometry(.8,.04,.06),blackM,0,1.82,.19,0,0,0,cab);mk(new THREE.BoxGeometry(.8,.03,.06),blackM,0,2.04,.19,0,0,0,cab);
+  // speaker grille under the marquee
+  
+  // lighting: screen glow, marquee spill, a cold rim from above
+  const glow=new THREE.PointLight(0x9fd0ff,3.2,4,1.6);glow.position.set(0,1.55,.8);S.add(glow);INTRO.glow=glow;
+  const mql=new THREE.PointLight(0xc08aff,2.2,3,1.6);mql.position.set(0,2.15,.5);S.add(mql);
+  const top=new THREE.SpotLight(0x6a7cff,9,8,.5,.6,1.4);top.position.set(1.2,3.2,1.6);top.target.position.set(0,1,0);top.castShadow=true;S.add(top,top.target);
+  S.add(new THREE.HemisphereLight(0x302050,0x050208,.35));const low=new THREE.PointLight(0xff3fa4,1.4,3,1.6);low.position.set(.5,.5,1.3);S.add(low);
+  const fimg=document.querySelector('#tFaceBox img');if(fimg){const im=new Image();im.onload=()=>INTRO.face=im;im.src=fimg.src;}
+  document.fonts&&document.fonts.load("16px 'PS2P'");}
+function drawIntroScreen(t){const c=INTRO.scrC,g=c.getContext('2d'),w=c.width,h=c.height;g.fillStyle='#05020c';g.fillRect(0,0,w,h);
+  // attract mode: drifting stars, the face, the title
+  g.fillStyle='#b9a0ff';for(let i=0;i<40;i++){const x=(i*97+t*30*(1+i%3))%w,y=(i*53)%h;g.fillRect(x,y,2,2);}
+  if(INTRO.face){const s=110+Math.sin(t*2)*6;g.save();g.translate(w/2,120);g.rotate(Math.sin(t*1.3)*.08);g.drawImage(INTRO.face,-s/2,-s/2,s,s);g.restore();}
+  g.textAlign='center';g.font="20px 'PS2P',monospace";g.fillStyle='#14061f';g.fillText('WORK AT A',w/2+2,212);g.fillStyle='#fff';g.fillText('WORK AT A',w/2,210);
+  g.font="30px 'PS2P',monospace";g.fillStyle='#3a137a';g.fillText('PIZZAPLEX',w/2+3,253);g.fillStyle='#ffd21f';g.fillText('PIZZAPLEX',w/2,250);
+  if(INTRO.coin<0){if(Math.floor(t*2)%2===0){g.font="20px 'PS2P',monospace";g.fillStyle='#ff4a4a';g.fillText('INSERT COIN',w/2,306);}}
+  else{g.font="20px 'PS2P',monospace";g.fillStyle='#5cff7a';g.fillText(Math.floor(t*6)%2?'CREDIT 1':'PRESS START',w/2,306);}
+  g.font="10px 'PS2P',monospace";g.fillStyle='#8a7aa8';g.fillText('© PIZZAPLEX AMUSEMENTS',w/2,340);
+  // scanlines + vignette + flicker
+  g.fillStyle='rgba(0,0,0,.28)';for(let y=0;y<h;y+=3)g.fillRect(0,y,w,1);const v=g.createRadialGradient(w/2,h/2,h*.2,w/2,h/2,h*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.6)');g.fillStyle=v;g.fillRect(0,0,w,h);
+  if(Math.random()<.03){g.fillStyle='rgba(255,255,255,.05)';g.fillRect(0,0,w,h);}INTRO.scrT.needsUpdate=true;}
+const _ir=new THREE.Raycaster(),_im=new THREE.Vector2();
+function introHit(x,y){if(!INTRO.cab)return false;_im.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);_ir.setFromCamera(_im,INTRO.cam);return _ir.intersectObject(INTRO.cab,true).length>0;}
+function renderIntro(dt){if(!INTRO.scene)buildIntro();INTRO.t+=dt;const t=INTRO.t,cam=INTRO.cam;
+  if(cam.aspect!==innerWidth/innerHeight){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}
+  drawIntroScreen(t);INTRO.glow.intensity=3+Math.sin(t*9)*.15+(Math.random()<.05?-.8:0);
+  for(const s of INTRO.slots)s.material.emissiveIntensity=INTRO.coin<0?(1+Math.sin(t*4)*.7):2.4;
+  INTRO.btns.forEach((b,i)=>b.material.emissiveIntensity=.15+(Math.floor(t*3+i)%6===0?.9:0));
+  if(INTRO.coin<0){const mx=(mouse.px/innerWidth-.5),my=(mouse.py/innerHeight-.5);cam.position.set(Math.sin(t*.35)*.06+mx*.18,1.55+Math.sin(t*.5)*.02-my*.08,2.75);cam.lookAt(0,1.22,0);
+    const hv=introHit(mouse.px,mouse.py);if(hv!==INTRO.hover){INTRO.hover=hv;canvas.style.cursor=hv?'pointer':'';}}
+  else{const k=Math.min(1,(t-INTRO.coin)/2.2),e=k<.35?0:((k-.35)/.65)**2.2;const sp=INTRO.screen.getWorldPosition(new THREE.Vector3());
+    cam.position.set(sp.x*e,1.55+(sp.y+.02-1.55)*e,2.75+(sp.z+.17-2.75)*e);cam.lookAt(0,1.22+(sp.y-1.22)*e,sp.z*e);INTRO.stick.position.x=-.2+Math.sin(t*20)*.01*(1-k);
+    if(k>=1){endIntro();return;}}
+  renderer.render(INTRO.scene,cam);}
+function insertCoin(){if(INTRO.coin>=0)return;INTRO.coin=INTRO.t;canvas.style.cursor='';try{ac();loadMusic();if($('tHint'))$('tHint').style.display='none';}catch(e){}
+  // the coin: a clink, a rattle down the chute, the credit chime
+  tone(2800,2600,.05,'triangle',.06);setTimeout(()=>tone(2300,2100,.05,'triangle',.05),90);setTimeout(()=>noise(.25,4000,.6,.15),160);setTimeout(()=>tone(1900,1700,.04,'triangle',.04),300);
+  setTimeout(()=>{[523,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,f,.12,'square',.05),i*90));},520);}
+function endIntro(){if(!INTRO.on)return;INTRO.on=false;const f=$('fade');f.textContent='';f.style.transition='none';f.classList.add('on');
+  $('title').classList.remove('hidden');requestAnimationFrame(()=>{f.style.transition='';f.classList.remove('on');setTimeout(()=>$('title').classList.add('go'),200);});
+  INTRO.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();});INTRO.scene=null;}
+if(INTRO.on){$('title').classList.add('hidden');canvas.addEventListener('mousedown',e=>{if(INTRO.on&&e.button===0&&INTRO.coin<0&&introHit(e.clientX,e.clientY)){e.stopImmediatePropagation();insertCoin();}},true);
+  addEventListener('keydown',e=>{if(!INTRO.on)return;e.preventDefault();e.stopImmediatePropagation();if(INTRO.coin<0&&(e.code==='Enter'||e.code==='Space'))insertCoin();},true);try{document.activeElement&&document.activeElement.blur();}catch(e){}}
 
 // ---------------------------------------------------------------- title screen: letters fly in from every side, a chunky 3D face, title song
 {const dirs=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[1,-1],[-1,1]];let i=0;
@@ -4199,7 +4223,7 @@ $('playBtn').addEventListener('click',()=>{if(!TOUCH)return;try{const d=document
   front.style.transform='translateZ(1px)';
   const go=()=>{ac();loadMusic();$('tHint').style.display='none';removeEventListener('pointerdown',go,true);removeEventListener('keydown',go,true);};
   addEventListener('pointerdown',go,true);addEventListener('keydown',go,true);
-  setTimeout(()=>requestAnimationFrame(()=>$('title').classList.add('go')),350);}
+  if(!INTRO.on)setTimeout(()=>requestAnimationFrame(()=>$('title').classList.add('go')),350);}
 // ---------------------------------------------------------------- SAVE FILES: autosave at the start of every shift, continue / import / download
 const SAVE_KEY='pz_save_v1';
 const wallKey=m=>{const p=m.position,g=m.geometry&&m.geometry.parameters||{};return [p.x,p.y,p.z,g.width,g.height,g.depth].map(v=>(+v||0).toFixed(2)).join(',');};
@@ -4276,10 +4300,10 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
     const a=areaAt(me.pos);if(a!==area){area=a;$('area').textContent=a;$('area').style.opacity=1;clearTimeout(loop.at);loop.at=setTimeout(()=>$('area').style.opacity=0,2500);}
     $('crosshair').style.display='none';if(G.active&&!uiBusy()){G.yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*dt*2.2;}}
   else{const a=t*.06;camera.position.set(Math.sin(a)*64,26,4+Math.cos(a)*60);camera.lookAt(0,0,2);for(const p of people)animate(p,dt,t);}
-  updateCams(dt,t);updateBP(dt,t);updateMusic();if((me||loop.title.classList.contains('hidden'))&&!(MG.on&&!(me&&alive)))seatRender(dt);}
+  updateCams(dt,t);updateBP(dt,t);updateMusic();if(INTRO.on)renderIntro(dt);else if((me||loop.title.classList.contains('hidden'))&&!(MG.on&&!(me&&alive)))seatRender(dt);}
 loop.title=$('title');
 requestAnimationFrame(loop);
-window.__ST={SE,set doorLocked(v){doorLocked=v},GOT,openGOT:()=>openGOT(),SEAT,MG,openMG:()=>openMG(),closeMG:()=>closeMG(),spawnBandit:()=>spawnBandit(),spawnRobber:()=>spawnRobber(),get builds(){return builds},placeDef:(id,x,z,r)=>placeBuild(CATALOG.defence.find(d=>d.id===id),x,z,r||0),defOk:(id,x,z)=>placeOk(CATALOG.defence.find(d=>d.id===id),x,z,0),tileOk:(x,z)=>placeOk(CATALOG.floors[0],x,z,0),placeTile:(x,z)=>placeBuild(CATALOG.floors[1],x,z,0),N2,bombs,get powerNight(){return powerNight()},spawnBomber:()=>spawnBomber(),spawnInspector:()=>spawnInspector(),plantBomb:(x,z,f)=>plantBomb(x,z,f),setDoor:v=>setDoor(v),refuel:()=>refuel(),camZap:()=>camZap(),camLure:()=>camLure(),jumpscare:i=>jumpscare(stageAnims[i]),messCount:()=>messCount(),get arsonists(){return arsonists},saveData:()=>saveData(),applySave:d=>applySave(d),saveGame:()=>saveGame(),readSave:()=>readSave(),get D5(){return D5},day5Live:()=>day5Live(),die:k=>die(k),respawn:()=>respawn(),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),igniteAnywhere:(x,z)=>fireAnywhere(()=>igniteFire(x,z,.9)),glitch:i=>glitch(stageAnims[i]),foodFight:r=>foodFight(r),PARKED,crossingCustomer:c=>crossingCustomer(c),get fight(){return LIFE.fight},carryNPC:n=>carryNPC(n),releaseNPC:s=>releaseNPC(s),get heldNPC(){return heldNPC},hitNPC:(n)=>hitNPC(n,null,'x'),serveTo:p=>serveTo(p),setHeld:it=>{held=it;},puddles,knockDown:(n,s)=>knockDown(n,s,null),setNight:n=>setNight(n),spawnNPC:(...a)=>spawnNPC(...a),get creep(){return creep},get tut(){return tut},set tut(v){tut=v},get door(){return doorLocked},set door(v){doorLocked=v},get cop(){return cop},get shopTab(){return shopTab},WAITS,SLOTS,ACT,arsonists,stageAnims,STAGE_SPOTS,storyMorning,startFinale,startMontage,buildAct2,spawnArsonist,placeAnim,ANIMS,MAN_DEF,acceptMan,deliverMan,get ammo(){return ammo},set ammo(v){ammo=v},get MONT(){return MONT},talkCopGun,installSprinklers,sprinklerHeads,clk,setDay:(d)=>{clk.day=d;},addMoney:(v)=>addMoney(v),get money(){return money},rival,notes,readNote,fireGun,openShop,renderShop,setShopTab:(t)=>{shopTab=t;},shopTabs,updateMontage};
+window.__ST={INTRO,insertCoin:()=>insertCoin(),SE,set doorLocked(v){doorLocked=v},GOT,openGOT:()=>openGOT(),SEAT,MG,openMG:()=>openMG(),closeMG:()=>closeMG(),spawnBandit:()=>spawnBandit(),spawnRobber:()=>spawnRobber(),get builds(){return builds},placeDef:(id,x,z,r)=>placeBuild(CATALOG.defence.find(d=>d.id===id),x,z,r||0),defOk:(id,x,z)=>placeOk(CATALOG.defence.find(d=>d.id===id),x,z,0),tileOk:(x,z)=>placeOk(CATALOG.floors[0],x,z,0),placeTile:(x,z)=>placeBuild(CATALOG.floors[1],x,z,0),N2,bombs,get powerNight(){return powerNight()},spawnBomber:()=>spawnBomber(),spawnInspector:()=>spawnInspector(),plantBomb:(x,z,f)=>plantBomb(x,z,f),setDoor:v=>setDoor(v),refuel:()=>refuel(),camZap:()=>camZap(),camLure:()=>camLure(),jumpscare:i=>jumpscare(stageAnims[i]),messCount:()=>messCount(),get arsonists(){return arsonists},saveData:()=>saveData(),applySave:d=>applySave(d),saveGame:()=>saveGame(),readSave:()=>readSave(),get D5(){return D5},day5Live:()=>day5Live(),die:k=>die(k),respawn:()=>respawn(),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),igniteAnywhere:(x,z)=>fireAnywhere(()=>igniteFire(x,z,.9)),glitch:i=>glitch(stageAnims[i]),foodFight:r=>foodFight(r),PARKED,crossingCustomer:c=>crossingCustomer(c),get fight(){return LIFE.fight},carryNPC:n=>carryNPC(n),releaseNPC:s=>releaseNPC(s),get heldNPC(){return heldNPC},hitNPC:(n)=>hitNPC(n,null,'x'),serveTo:p=>serveTo(p),setHeld:it=>{held=it;},puddles,knockDown:(n,s)=>knockDown(n,s,null),setNight:n=>setNight(n),spawnNPC:(...a)=>spawnNPC(...a),get creep(){return creep},get tut(){return tut},set tut(v){tut=v},get door(){return doorLocked},set door(v){doorLocked=v},get cop(){return cop},get shopTab(){return shopTab},WAITS,SLOTS,ACT,arsonists,stageAnims,STAGE_SPOTS,storyMorning,startFinale,startMontage,buildAct2,spawnArsonist,placeAnim,ANIMS,MAN_DEF,acceptMan,deliverMan,get ammo(){return ammo},set ammo(v){ammo=v},get MONT(){return MONT},talkCopGun,installSprinklers,sprinklerHeads,clk,setDay:(d)=>{clk.day=d;},addMoney:(v)=>addMoney(v),get money(){return money},rival,notes,readNote,fireGun,openShop,renderShop,setShopTab:(t)=>{shopTab=t;},shopTabs,updateMontage};
 window.__PZ={Item,SLOTS,wallMeshes,paintMats,get paintHover(){return paintHover},fires,rats,panes,igniteFire:(x,z,s)=>igniteFire(x,z,s),spawnRat,blowTank,explode,get grease(){return grease},set grease(v){grease=v},get extSpray(){return extSpray},navPath:(a,b,c,d)=>navPath(a,b,c,d),NAV,inv,openShop,closeShop,get musCur(){return musCur},get musLoaded(){return Object.keys(musBuf)},secCam,setCam:i=>setCam(i),spawnCop,talkCop,get cop(){return cop},get shockReady(){return shockReady},startRampage,shockAt,get dlg(){return dlg},BP,builds,openBP,closeBP,CATALOG,placeBuild,get appeal(){return appeal()},clk,completeShift,toggleLock,get tut(){return tut},get creep(){return creep},npcs,staff,hire:r=>hire(r),takeOrder:p=>takeOrder(p),openTerm,get money(){return money},addMoney:v=>addMoney(v),get sfx(){return {loaded:Object.keys(sfxBuf),hum:humGain?+humGain.gain.value.toFixed(2):null}},openCams,setCam:i=>setCam(i),get camMode(){return camMode},GR,die:k=>die(k),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),gibs,people,colliders,G,camera,items,interactE,primary,throwHeld,orders,get tool(){return tool},get held(){return held},get me(){return me}};
 </script>
 </body>

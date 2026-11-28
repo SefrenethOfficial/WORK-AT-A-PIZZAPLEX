@@ -24,6 +24,9 @@ Office PC → [5] ARCADE (it plays on the actual monitor, or BIGGER):
 - **240 BITS PER MILE** (office PC → [5] ARCADE): drive a purple car down a pixel highway for one song (1:20). Dodge traffic, skim past cars for CLOSE combos, grab pizza slices. Your best score is saved, and a good run pays a little cash.
 - **GOD OF TREE** by Sefreneth, built right in (also at sefrenethofficial.github.io/God-of-Tree).
 
+## First play
+With no save yet, the game opens on a dark arcade with a Pizzaplex cabinet blinking INSERT COIN. Click it (or press Enter) to drop a coin and go to the title screen. Once you have a save, it goes straight to the title.
+
 ## Save files
 - The game **autosaves** at the start of every shift and after the rebuild.
 - **Continue** on the title screen picks up from the last autosave.
@@ -42,13 +45,6 @@ Office PC → [5] ARCADE (it plays on the actual monitor, or BIGGER):
 | E / G | Grab or put down / throw |
 | M | Mute music |
 | Esc | Menu |
-
-## Phones and tablets
-Touch controls turn on by themselves. Play in landscape:
-- **Left thumb:** joystick to walk (push it all the way to run). In Blueprint it pans the view.
-- **Right thumb:** drag to look around, tap to use what you tap, hold to keep using (the extinguisher, for example).
-- **Buttons:** USE, E, JUMP, RUN, THROW, plus DOOR, 🔦 and ⟳ when they matter. Along the top: ☰ menu, ＋/－ zoom, ♪ music.
-- **At the PC:** drag to look around, tap the screen. 240 BITS PER MILE gets on-screen steering, boost and brake.
 
 ## Other files
 - `animatronics.html` is a 3D viewer for the animatronics.

@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pizzaplex Animatronics — Concept Models</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0a0f;font-family:"Trebuchet MS",Verdana,sans-serif;color:#fff}
+  canvas{display:block}
+  #title{position:fixed;top:14px;left:18px;pointer-events:none}
+  #title h1{margin:0;font-size:22px;letter-spacing:2px;color:#ffcf3f;text-shadow:3px 3px 0 #b3261e}
+  #title p{margin:2px 0 0;font-size:12px;opacity:.7}
+  #bar{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  button{font:inherit;font-size:13px;font-weight:bold;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;background:#2a2633;color:#fff;box-shadow:0 3px 0 #000}
+  button:hover{background:#3a3546}
+  button.on{background:#ffcf3f;color:#221;box-shadow:0 3px 0 #a37a00}
+  #card{position:fixed;top:14px;right:16px;width:280px;background:rgba(20,17,26,.92);border:2px solid #ffcf3f;border-radius:12px;padding:14px 16px;box-shadow:0 6px 0 #000}
+  #card h2{margin:0;font-size:20px;color:#ffcf3f}
+  #card .price{float:right;font-size:18px;color:#7dff8a;font-weight:bold}
+  #card .tag{font-size:11px;text-transform:uppercase;letter-spacing:1px;opacity:.7;margin:2px 0 8px}
+  #card p{margin:6px 0;font-size:13px;line-height:1.4}
+  #card ul{margin:6px 0 0;padding-left:18px;font-size:12px;opacity:.85}
+  #card .x{position:absolute;top:6px;right:8px;background:none;box-shadow:none;padding:2px 7px;font-size:18px;color:#ffcf3f}
+  #card .x:hover{background:#3a3546}
+  #card.hide{display:none}
+  #infoBtn{position:fixed;top:14px;right:16px;display:none}
+  #infoBtn.show{display:block}
+  #card .price{margin-right:22px}
+  #toggles{position:fixed;top:84px;left:18px;display:flex;flex-direction:column;gap:6px}
+  #hint{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);font-size:11px;opacity:.55;pointer-events:none}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="title"><h1>PIZZAPLEX ANIMATRONICS</h1><p>Starter lineup · concept models v3 (mechanical)</p></div>
+<div id="toggles">
+  <button id="night">🌙 Night mode</button>
+  <button id="spin">↻ Auto-rotate</button>
+</div>
+<div id="card"></div>
+<button id="infoBtn">ℹ Info</button>
+<div id="hint">Drag to orbit · scroll to zoom · click an animatronic to focus</div>
+<div id="bar"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x15111c);
+scene.fog = new THREE.Fog(0x15111c, 14, 30);
+
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.05, 100);
+camera.position.set(0, 2.6, 10.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.5, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.52;
+controls.minDistance = 1.6; controls.maxDistance = 16;
+
+// ---------- helpers ----------
+const glowMats = [];
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({
+  color: c, roughness: o.r ?? 0.6, metalness: o.m ?? 0, map: o.map ?? null,
+  emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 1, side: o.side ?? THREE.FrontSide, flatShading: !!o.f
+});
+function add(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
+  m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+}
+function pivot(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
+function tex(w, h, fn, rep) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
+  return t;
+}
+const S = (r, w = 20, h = 14) => new THREE.SphereGeometry(r, w, h);
+const C = (rt, rb, h, s = 16, open = false) => new THREE.CylinderGeometry(rt, rb, h, s, 1, open);
+const B = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+
+// shared animatronic bits
+const steel = M(0xb0b8c0, { r: 0.35, m: 0.5 });
+const darkMetal = M(0x2b2e33, { r: 0.45, m: 0.6 });
+const brass = M(0xc9a24a, { r: 0.35, m: 0.7 });
+const black = M(0x0c0c0e, { r: 0.5 });
+const eyeWhite = M(0xf6f2e6, { r: 0.25 });
+const wireR = M(0xc0392b, { r: 0.5 }), wireB = M(0x1a1a1a, { r: 0.5 }), wireY = M(0xe0b000, { r: 0.5 });
+function joint(parent, x, y, z, r = 0.05) {
+  add(parent, S(r, 12, 10), darkMetal, x, y, z);
+  add(parent, C(r * 0.35, r * 0.35, r * 2.6, 8), steel, x, y, z, 0, 0, Math.PI / 2);
+  for (const s of [-1, 1]) add(parent, C(r * 0.5, r * 0.5, r * 0.25, 6), steel, x + s * r * 1.3, y, z, 0, 0, Math.PI / 2);
+}
+// hex bolt; axis = direction it faces ('z','x','y')
+function bolt(parent, x, y, z, r = 0.018, axis = 'z') {
+  const rot = axis === 'z' ? [Math.PI / 2, 0, 0] : axis === 'x' ? [0, 0, Math.PI / 2] : [0, 0, 0];
+  return add(parent, C(r, r, r * 0.8, 6), steel, x, y, z, ...rot);
+}
+// ribbed mechanical neck / sleeve
+function ribbed(parent, x, y, z, r, h, n = 5) {
+  const g = pivot(parent, x, y, z);
+  add(g, C(r * 0.7, r * 0.7, h, 12), darkMetal, 0, 0, 0);
+  for (let i = 0; i < n; i++) add(g, new THREE.TorusGeometry(r * 0.78, r * 0.16, 6, 16), steel, 0, -h / 2 + (i + 0.5) * h / n, 0, Math.PI / 2);
+  return g;
+}
+// seam ring where costume pieces meet
+function seam(parent, x, y, z, r, rx = Math.PI / 2, rz = 0) {
+  return add(parent, new THREE.TorusGeometry(r, 0.012, 6, 24), darkMetal, x, y, z, rx, 0, rz);
+}
+// piston between two local points
+function piston(parent, a, b, r = 0.018) {
+  const A = new THREE.Vector3(...a), Bv = new THREE.Vector3(...b), mid = A.clone().add(Bv).multiplyScalar(0.5);
+  const len = A.distanceTo(Bv), g = pivot(parent, mid.x, mid.y, mid.z);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), Bv.clone().sub(A).normalize());
+  add(g, C(r * 1.6, r * 1.6, len * 0.55, 10), darkMetal, 0, -len * 0.2, 0);
+  add(g, C(r, r, len * 0.6, 8), steel, 0, len * 0.2, 0);
+  return g;
+}
+// speaker grille
+function grille(parent, x, y, z, r, ry = 0) {
+  const g = pivot(parent, x, y, z); g.rotation.y = ry;
+  add(g, C(r, r, 0.02, 20), darkMetal, 0, 0, 0, Math.PI / 2);
+  add(g, new THREE.TorusGeometry(r, r * 0.12, 6, 20), steel, 0, 0, 0.01);
+  for (let i = -2; i <= 2; i++) add(g, B(r * 1.5 * Math.sqrt(1 - (i / 2.6) ** 2), r * 0.08, 0.01), black, 0, i * r * 0.32, 0.012);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; bolt(g, Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.2, 0.005, r * 0.12); }
+  return g;
+}
+// bundle of wires dangling between two points
+function wires(parent, a, b) {
+  [wireR, wireB, wireY].forEach((m, i) => {
+    const o = (i - 1) * 0.018;
+    const A = new THREE.Vector3(a[0] + o, a[1], a[2]), Bv = new THREE.Vector3(b[0] + o, b[1], b[2]);
+    const mid = A.clone().add(Bv).multiplyScalar(0.5); mid.y -= 0.04 + i * 0.01; mid.z += 0.02;
+    const curve = new THREE.QuadraticBezierCurve3(A, mid, Bv);
+    add(parent, new THREE.TubeGeometry(curve, 10, 0.007, 5), m);
+  });
+}
+function eye(parent, x, y, z, r, iris, lidMat, { slit = false } = {}) {
+  const e = pivot(parent, x, y, z);
+  add(e, S(r, 22, 16), eyeWhite);
+  // mechanical socket: metal rim + bolts
+  add(e, new THREE.TorusGeometry(r * 1.05, r * 0.14, 8, 24), darkMetal, 0, 0, r * 0.25);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; bolt(e, Math.cos(a) * r * 1.08, Math.sin(a) * r * 1.08, r * 0.36, r * 0.1); }
+  const irisMat = M(iris, { r: 0.3, e: iris, ei: 0.12 }); glowMats.push(irisMat);
+  const look = pivot(e);
+  add(look, C(r * 0.56, r * 0.56, r * 0.12, 22), irisMat, 0, 0, r * 0.9, Math.PI / 2);
+  add(look, new THREE.TorusGeometry(r * 0.56, r * 0.05, 6, 22), darkMetal, 0, 0, r * 0.96);
+  add(look, C(r * 0.26, r * 0.26, r * 0.12, 16), black, 0, 0, r * 0.97, Math.PI / 2, 0, 0, slit ? 0.3 : 1, 1, slit ? 1.9 : 1);
+  add(look, S(r * 0.09, 8, 6), M(0xffffff, { e: 0xffffff, ei: 0.6 }), r * 0.18, r * 0.2, r * 1.0);
+  const lid = pivot(e);
+  add(lid, new THREE.SphereGeometry(r * 1.07, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidMat);
+  add(lid, new THREE.TorusGeometry(r * 1.07, r * 0.05, 6, 24, Math.PI), darkMetal, 0, 0, 0, 0, 0, 0);
+  lid.rotation.x = -0.35;
+  return { e, look, lid, irisMat };
+}
+function label(text, { w = 512, h = 128, bg = '#b3261e', fg = '#ffcf3f', font = 'bold 72px Trebuchet MS', border = '#ffcf3f' } = {}) {
+  return tex(w, h, (g) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    if (border) { g.strokeStyle = border; g.lineWidth = 10; g.strokeRect(6, 6, w - 12, h - 12); }
+    g.fillStyle = fg; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const tw = g.measureText(text).width, k = Math.min(1, (w - 40) / tw);
+    g.save(); g.translate(w / 2, h / 2 + 4); g.scale(k, 1); g.fillText(text, 0, 0); g.restore();
+  });
+}
+
+// =====================================================================
+// 1. BUCKET BOB — a mop bucket riding a push-broom
+// =====================================================================
+function makeBucketBob() {
+  const g = new THREE.Group(), P = {};
+  const wood = M(0xa06b38, { r: 0.8 }), straw = M(0xd8b257, { r: 0.95 }), strawD = M(0xb48c3a, { r: 0.95 });
+  const tape = M(0x9a9ea3, { r: 0.6, m: 0.2 }), mitten = M(0xc62f2f, { r: 0.95 }), cuff = M(0xf2efe6, { r: 0.95 });
+  const broomHead = (parent, len = 0.44, n = 44) => {
+    add(parent, C(0.15, 0.32, len, 20), straw, 0, len / 2, 0);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, rr = 0.23 + (i % 3) * 0.02;
+      const m = add(parent, B(0.026, len * 0.92, 0.026), i % 2 ? straw : strawD, Math.sin(a) * rr, len * 0.46, Math.cos(a) * rr);
+      m.rotation.set(-Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36);
+    }
+    add(parent, C(0.16, 0.16, 0.1, 20), M(0x2f6fb5, { r: 0.6 }), 0, len + 0.03, 0);
+  };
+  // the broom he stands on
+  P.base = pivot(g);
+  broomHead(P.base);
+  P.body = pivot(P.base, 0, 0.5, 0);
+  add(P.body, C(0.05, 0.05, 1.3, 12), wood, 0, 0.65, 0);
+
+  // second broom tied across as arms
+  P.cross = pivot(P.body, 0, 0.95, 0.07);
+  add(P.cross, C(0.045, 0.045, 1.3, 12), wood, 0, 0, 0, 0, 0, Math.PI / 2);
+  // tape lashing where they cross
+  for (const r of [0.6, -0.6]) add(P.body, new THREE.TorusGeometry(0.075, 0.025, 6, 16), tape, 0, 0.95, 0.035, Math.PI / 2, r, 0);
+  const mit = (parent) => {
+    add(parent, C(0.1, 0.1, 0.07, 16), cuff, 0, 0.04, 0);
+    add(parent, S(0.12, 16, 12), mitten, 0, -0.08, 0, 0, 0, 0, 1, 1.25, 0.75);
+    add(parent, S(0.045, 10, 8), mitten, 0.1, -0.03, 0.02, 0, 0, -0.6, 1, 1.6, 0.9);
+  };
+  // left: the bristle end, stuffed into a mitten
+  const L = pivot(P.cross, -0.68, 0, 0); L.rotation.z = Math.PI / 2;
+  add(L, C(0.13, 0.17, 0.2, 14), straw, 0, -0.06, 0);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; add(L, B(0.02, 0.12, 0.02), strawD, Math.sin(a) * 0.12, 0.08, Math.cos(a) * 0.12, Math.cos(a) * 0.4, 0, -Math.sin(a) * 0.4); }
+  const mL = pivot(L, 0, -0.12, 0); mit(mL); mL.scale.set(-1.15, 1.15, 1.15);
+  // right: plain handle end with a mitten
+  const R = pivot(P.cross, 0.68, 0, 0); R.rotation.z = -Math.PI / 2;
+  const mR = pivot(R, 0, -0.04, 0); mit(mR);
+  P.mitts = [mL, mR];
+
+  // bucket jammed on top, upside down
+  P.head = pivot(P.body, 0, 1.28, 0);
+  const faceTex = tex(512, 128, (c, w, h) => {
+    c.fillStyle = '#c3ccd4'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 2; for (let x = 0; x < w; x += 7) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+    c.fillStyle = '#111'; c.strokeStyle = '#111'; c.lineWidth = 6; c.lineCap = 'round';
+    const cx = w * 0.5;
+    c.beginPath(); c.arc(cx - 34, 46, 13, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(cx + 34, 46, 13, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(cx, 66, 34, 0.25, Math.PI - 0.25); c.stroke();
+  });
+  const glowTex = tex(512, 128, (c, w, h) => {
+    c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; const cx = w * 0.5;
+    c.beginPath(); c.arc(cx - 34, 46, 9, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(cx + 34, 46, 9, 0, Math.PI * 2); c.fill();
+  });
+  const bucketM = new THREE.MeshStandardMaterial({ color: 0xffffff, map: faceTex, roughness: 0.35, metalness: 0.4, emissive: 0x88ddff, emissiveMap: glowTex, emissiveIntensity: 0 });
+  glowMats.push(bucketM);
+  // CylinderGeometry seam faces +z with thetaStart -PI, so the face is drawn at u=0.5
+  add(P.head, new THREE.CylinderGeometry(0.29, 0.38, 0.5, 30, 1, true, -Math.PI), bucketM, 0, 0.25, 0);
+  add(P.head, new THREE.CircleGeometry(0.29, 30), M(0xb6bfc7, { r: 0.35, m: 0.4 }), 0, 0.5, 0, -Math.PI / 2);
+  add(P.head, new THREE.TorusGeometry(0.38, 0.022, 8, 32), M(0xb6bfc7, { r: 0.35, m: 0.4 }), 0, 0.0, 0, Math.PI / 2);
+  // handle flopping down the side
+  P.handle = pivot(P.head, 0, 0.04, 0);
+  add(P.handle, new THREE.TorusGeometry(0.39, 0.012, 6, 28, Math.PI), M(0x8d959c, { r: 0.4, m: 0.5 }), 0, 0, 0, Math.PI, 0, 0);
+  P.handle.rotation.x = 0.5;
+  P.eyes = [];
+
+  P.anim = (t, k) => {
+    P.base.position.y = Math.abs(Math.sin(t * 3)) * 0.08 * k;
+    P.body.rotation.z = Math.sin(t * 1.5) * 0.08 * k;
+    P.body.rotation.x = Math.sin(t * 3) * 0.04 * k;
+    P.cross.rotation.z = Math.sin(t * 2.2) * 0.35 * k;
+    P.mitts.forEach((m, i) => { m.rotation.x = Math.sin(t * 6 + i * 2) * 0.4 * k; });
+    P.head.rotation.z = Math.sin(t * 3 + 1) * 0.06 * k;
+    P.handle.rotation.x = 0.5 + Math.sin(t * 6) * 0.3 * k;
+  };
+  return { g, P };
+}
+
+// =====================================================================
+// 2. #1 DUCKY — the number one fan
+// =====================================================================
+function makeDucky() {
+  const g = new THREE.Group(), P = {};
+  const yellow = M(0xffd23a, { r: 0.55 }), orange = M(0xff8a1c, { r: 0.5 }), orangeD = M(0xe56b0e, { r: 0.5 });
+  const capRed = M(0xd62a2a, { r: 0.6 });
+  const jerseyTex = tex(512, 256, (c, w, h) => {
+    c.fillStyle = '#1d4fb8'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#fff'; c.fillRect(0, 18, w, 14); c.fillRect(0, h - 32, w, 14);
+    c.font = 'bold 130px Impact, Trebuchet MS'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 10; c.strokeStyle = '#ffcf3f';
+    c.strokeText('#1', w * 0.25, h / 2 + 6); c.fillText('#1', w * 0.25, h / 2 + 6);
+    c.font = 'bold 54px Impact, Trebuchet MS'; c.fillText('DUCKY', w * 0.75, h / 2 - 30);
+    c.font = 'bold 90px Impact, Trebuchet MS'; c.fillText('1', w * 0.75, h / 2 + 40);
+  });
+  const jersey = M(0xffffff, { map: jerseyTex, r: 0.75 });
+
+  // legs: exposed metal endoskeleton with orange shells
+  P.legs = [];
+  for (const s of [-1, 1]) {
+    const hip = pivot(g, 0.2 * s, 0.62, 0);
+    joint(hip, 0, 0, 0, 0.06);
+    add(hip, C(0.03, 0.03, 0.3, 10), steel, 0, -0.15, 0);
+    add(hip, C(0.055, 0.05, 0.16, 10), orange, 0, -0.17, 0);
+    piston(hip, [0, -0.04, -0.05], [0, -0.27, -0.04], 0.012);
+    const knee = pivot(hip, 0, -0.3, 0); joint(knee, 0, 0, 0, 0.05);
+    add(knee, C(0.028, 0.028, 0.25, 10), steel, 0, -0.13, 0);
+    add(knee, C(0.05, 0.045, 0.12, 10), orange, 0, -0.12, 0);
+    const foot = pivot(knee, 0, -0.27, 0.06);
+    joint(foot, 0, 0.02, -0.05, 0.035);
+    add(foot, S(0.16, 16, 10), orange, 0, 0, 0.05, 0, 0, 0, 1, 0.22, 1.4);
+    for (let i = -1; i <= 1; i++) add(foot, C(0.02, 0.035, 0.1, 6), orangeD, i * 0.08, -0.01, 0.26, Math.PI / 2, 0, 0);
+    for (let i = -1; i <= 1; i += 2) bolt(foot, i * 0.07, 0.03, 0.1, 0.012, 'y');
+    P.legs.push({ hip, knee, foot });
+  }
+
+  P.body = pivot(g, 0, 0.6, 0);
+  add(P.body, S(0.56, 28, 20), yellow, 0, 0.5, 0, 0, 0, 0, 1, 1.1, 0.95);
+  add(P.body, new THREE.SphereGeometry(0.575, 32, 20, 0, Math.PI * 2, 0.95, 1.25), jersey, 0, 0.5, 0, 0, 0, 0, 1, 1.1, 0.95);
+  // costume seams + back access hatch
+  seam(P.body, 0, 0.5, 0, 0.565, 0, 0);
+  add(P.body, B(0.34, 0.3, 0.04), darkMetal, 0, 0.78, -0.48, -0.35);
+  for (const [x, y] of [[-0.14, 0.9], [0.14, 0.9], [-0.14, 0.66], [0.14, 0.66]]) bolt(P.body, x, y, -0.5 + (y - 0.66) * 0.35, 0.016);
+  grille(P.body, 0, 0.78, -0.505, 0.07, Math.PI);
+  for (let i = -1; i <= 1; i++) add(P.body, new THREE.ConeGeometry(0.09, 0.28, 8), yellow, i * 0.1, 0.4, -0.55, -1.9 + Math.abs(i) * 0.1, 0, i * 0.4);
+  ribbed(P.body, 0, 1.17, 0, 0.17, 0.2, 5);
+  wires(P.body, [0.12, 1.08, -0.14], [0.1, 1.28, -0.12]);
+
+  P.head = pivot(P.body, 0, 1.38, 0);
+  add(P.head, S(0.36, 26, 20), yellow, 0, 0, 0);
+  seam(P.head, 0, -0.17, 0, 0.32, Math.PI / 2);
+  add(P.head, S(0.2, 18, 12), orange, 0, -0.03, 0.33, 0, 0, 0, 1.3, 0.34, 1.35);
+  P.jaw = pivot(P.head, 0, -0.08, 0.2);
+  add(P.jaw, S(0.18, 18, 12), orangeD, 0, -0.03, 0.14, 0, 0, 0, 1.2, 0.28, 1.25);
+  // jaw hinge
+  for (const s of [-1, 1]) { add(P.head, C(0.035, 0.035, 0.04, 10), darkMetal, 0.22 * s, -0.08, 0.2, 0, 0, Math.PI / 2); bolt(P.head, 0.245 * s, -0.08, 0.2, 0.014, 'x'); }
+  add(P.head, C(0.012, 0.012, 0.44, 6), steel, 0, -0.08, 0.2, 0, 0, Math.PI / 2);
+  add(P.head, S(0.02, 6, 4), black, -0.06, 0.0, 0.53); add(P.head, S(0.02, 6, 4), black, 0.06, 0.0, 0.53);
+  P.eyes = [eye(P.head, -0.15, 0.12, 0.26, 0.11, 0x2b62c9, yellow), eye(P.head, 0.15, 0.12, 0.26, 0.11, 0x2b62c9, yellow)];
+  add(P.head, new THREE.SphereGeometry(0.375, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2.3), capRed, 0, 0.04, 0);
+  add(P.head, C(0.2, 0.22, 0.03, 20), capRed, 0, 0.2, -0.36, -1.15, 0, 0, 1, 1, 0.6);
+  add(P.head, S(0.035, 8, 6), steel, 0, 0.41, 0);
+  for (let i = -1; i <= 1; i++) add(P.head, new THREE.ConeGeometry(0.035, 0.16, 6), yellow, i * 0.05, 0.36, 0.22, 0.6, 0, i * 0.4);
+
+  P.arms = [];
+  for (const s of [-1, 1]) {
+    const sh = pivot(P.body, 0.52 * s, 0.82, 0); joint(sh, 0, 0, 0, 0.07);
+    seam(sh, 0, -0.03, 0, 0.08, Math.PI / 2);
+    add(sh, S(0.23, 16, 12), yellow, 0, -0.2, 0, 0, 0, 0, 0.42, 1.05, 0.78);
+    add(sh, C(0.02, 0.02, 0.38, 8), steel, 0, -0.2, -0.13);
+    for (let f = 0; f < 3; f++) add(sh, new THREE.ConeGeometry(0.05, 0.16, 6), yellow, 0, -0.44 - f * 0.015, (f - 1) * 0.07, Math.PI, 0, 0);
+    sh.rotation.z = 0.28 * s;
+    P.arms.push({ sh });
+  }
+  const foamTex = label('#1', { w: 256, h: 256, bg: '#1d4fb8', fg: '#fff', font: 'bold 150px Impact, Trebuchet MS', border: null });
+  const foam = M(0x1d4fb8, { r: 0.9 });
+  const ff = pivot(P.arms[1].sh, 0, -0.42, 0.02);
+  add(ff, C(0.035, 0.035, 0.08, 10), darkMetal, 0, 0.02, 0);
+  add(ff, B(0.2, 0.2, 0.14), foam, 0, -0.08, 0);
+  add(ff, new THREE.PlaneGeometry(0.17, 0.17), M(0xffffff, { map: foamTex, r: 0.9 }), 0, -0.08, 0.072).castShadow = false;
+  add(ff, B(0.075, 0.36, 0.08), foam, 0.02, -0.34, 0);
+  add(ff, B(0.07, 0.07, 0.11), foam, -0.1, -0.12, 0.03);
+  P.foam = ff;
+
+  P.anim = (t, k) => {
+    const w = Math.sin(t * 4);
+    P.body.rotation.z = w * 0.12 * k;
+    P.body.position.y = 0.6 + Math.abs(w) * 0.03 * k;
+    P.legs[0].hip.rotation.x = Math.max(0, w) * -0.4 * k; P.legs[0].knee.rotation.x = Math.max(0, w) * 0.6 * k;
+    P.legs[1].hip.rotation.x = Math.max(0, -w) * -0.4 * k; P.legs[1].knee.rotation.x = Math.max(0, -w) * 0.6 * k;
+    const pump = Math.max(0, Math.sin(t * 1.3));
+    const beat = Math.sin(t * 9) * 0.12 * pump;
+    P.arms[1].sh.rotation.z = 0.28 + (pump * 2.5 + beat) * k;
+    P.arms[0].sh.rotation.z = -0.28 - Math.max(0, Math.sin(t * 4 + 2)) * 0.5 * k;
+    const quack = Math.max(0, Math.sin(t * 2.6)) ** 6;
+    P.jaw.rotation.x = quack * 0.5 * k;
+    P.head.rotation.x = -quack * 0.15 * k + Math.sin(t * 8) * 0.03 * k;
+  };
+  return { g, P };
+}
+
+// =====================================================================
+// 3. MARACAS MAYOR — head is a maraca, body is a suit
+// =====================================================================
+const stripeTex = () => tex(256, 256, (c, w, h) => {
+  const cols = ['#e63946', '#ffb703', '#2a9d8f', '#f1faee', '#8338ec', '#ffb703', '#e63946', '#06d6a0'];
+  const band = h / cols.length;
+  cols.forEach((col, i) => { c.fillStyle = col; c.fillRect(0, i * band, w, band + 1); });
+  c.fillStyle = '#1b1b1b';
+  for (let i = 1; i < cols.length; i += 2) {
+    c.beginPath(); const y = i * band + band / 2;
+    for (let x = 0; x <= w; x += 16) { c.lineTo(x, y + ((x / 16) % 2 ? -7 : 7)); }
+    c.lineTo(w, y + 3); for (let x = w; x >= 0; x -= 16) c.lineTo(x, y + 3 + ((x / 16) % 2 ? -7 : 7)); c.fill();
+  }
+});
+function maraca(parent, scale = 1) {
+  const m = pivot(parent);
+  add(m, C(0.026 * scale, 0.032 * scale, 0.22 * scale, 10), M(0x8a5a2b, { r: 0.7 }), 0, 0, 0.09 * scale, Math.PI / 2);
+  add(m, new THREE.TorusGeometry(0.034 * scale, 0.008, 6, 12), brass, 0, 0, 0.16 * scale);
+  add(m, S(0.11 * scale, 18, 14), M(0xffffff, { map: stripeTex(), r: 0.45 }), 0, 0, 0.27 * scale, Math.PI / 2, 0, 0, 1, 1.25, 1);
+  return m;
+}
+function makeMayor() {
+  const g = new THREE.Group(), P = {};
+  const navy = M(0x1f2a5a, { r: 0.7 }), shoe = M(0x161616, { r: 0.3, m: 0.2 }), white = M(0xf3f3f3, { r: 0.6 });
+  const gold = M(0xe0b23a, { r: 0.3, m: 0.9 }), wood = M(0x8a5a2b, { r: 0.7 });
+  P.legs = [];
+  for (const s of [-1, 1]) {
+    const hip = pivot(g, 0.15 * s, 0.85, 0);
+    add(hip, C(0.09, 0.085, 0.62, 14), navy, 0, -0.31, 0);
+    seam(hip, 0, -0.3, 0, 0.088, Math.PI / 2);
+    // exposed ankle
+    add(hip, C(0.03, 0.03, 0.12, 10), steel, 0, -0.68, 0);
+    joint(hip, 0, -0.73, 0, 0.045);
+    add(hip, B(0.16, 0.09, 0.3), shoe, 0, -0.8, 0.05);
+    bolt(hip, 0, -0.75, 0.15, 0.014, 'y');
+    P.legs.push(hip);
+  }
+  P.body = pivot(g, 0, 0.85, 0);
+  add(P.body, new THREE.CapsuleGeometry(0.34, 0.45, 8, 20), navy, 0, 0.45, 0, 0, 0, 0, 1, 1, 0.82);
+  seam(P.body, 0, 0.06, 0, 0.3, Math.PI / 2);
+  const sashTex = tex(1024, 64, (c, w, h) => {
+    c.fillStyle = '#c1121f'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd166'; c.fillRect(0, 4, w, 5); c.fillRect(0, h - 9, w, 5);
+    c.font = 'bold 40px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('★ MAYOR ★', w * 0.5, h / 2 + 2);
+  });
+  const sashG = pivot(P.body, 0, 0.47, 0); sashG.rotation.z = 0.6;
+  add(sashG, new THREE.CylinderGeometry(0.35, 0.35, 0.15, 32, 1, true, -Math.PI, Math.PI * 2), M(0xffffff, { map: sashTex, r: 0.6, side: THREE.DoubleSide }), 0, 0, 0, 0, 0, 0, 1.24, 1, 0.86);
+  add(P.body, C(0.07, 0.07, 0.02, 20), gold, 0, 0.47, 0.305, Math.PI / 2);
+  add(P.body, B(0.05, 0.08, 0.01), M(0x1d4fb8), 0, 0.56, 0.3);
+  for (const y of [0.3, 0.15]) add(P.body, S(0.022, 8, 6), gold, 0, y, 0.282);
+  // back battery pack
+  add(P.body, B(0.36, 0.42, 0.1), darkMetal, 0, 0.5, -0.3);
+  grille(P.body, 0, 0.58, -0.355, 0.08, Math.PI);
+  for (const [x, y] of [[-0.15, 0.68], [0.15, 0.68], [-0.15, 0.32], [0.15, 0.32]]) bolt(P.body, x, y, -0.355, 0.016);
+  add(P.body, C(0.16, 0.2, 0.08, 18), white, 0, 0.98, 0);
+  for (const s of [-1, 1]) add(P.body, new THREE.ConeGeometry(0.05, 0.1, 4), M(0xc1121f), 0.05 * s, 0.9, 0.24, 0, 0, Math.PI / 2 * -s);
+  add(P.body, S(0.025, 8, 6), M(0xc1121f), 0, 0.9, 0.25);
+  P.arms = [];
+  for (const s of [-1, 1]) {
+    const sh = pivot(P.body, 0.41 * s, 0.85, 0); joint(sh, 0, 0, 0, 0.07);
+    add(sh, C(0.075, 0.07, 0.3, 12), navy, 0, -0.15, 0);
+    add(sh, C(0.025, 0.025, 0.1, 8), steel, 0, -0.33, 0);
+    const el = pivot(sh, 0, -0.36, 0); joint(el, 0, 0, 0, 0.055);
+    add(el, C(0.065, 0.06, 0.24, 12), navy, 0, -0.14, 0);
+    piston(el, [0.06 * s, 0.03, 0], [0.065 * s, -0.24, 0], 0.01);
+    // exposed wrist
+    add(el, C(0.03, 0.03, 0.08, 8), steel, 0, -0.29, 0);
+    add(el, new THREE.TorusGeometry(0.06, 0.015, 6, 14), darkMetal, 0, -0.26, 0, Math.PI / 2);
+    const hand = pivot(el, 0, -0.35, 0);
+    add(hand, S(0.075, 14, 10), white);
+    for (let f = -1; f <= 1; f++) add(hand, C(0.012, 0.012, 0.05, 6), steel, f * 0.03, -0.07, 0.03, 0.4, 0, 0);
+    const mar = maraca(hand); mar.position.z = 0.02;
+    sh.rotation.z = 0.15 * s; el.rotation.x = -1.6;
+    P.arms.push({ sh, el, hand, mar });
+  }
+  // neck = maraca handle on a ribbed servo collar
+  ribbed(P.body, 0, 1.06, 0, 0.1, 0.14, 4);
+  add(P.body, C(0.065, 0.075, 0.24, 14), wood, 0, 1.2, 0);
+  for (const s of [-1, 1]) piston(P.body, [0.13 * s, 0.98, 0.02], [0.08 * s, 1.3, 0.02], 0.012);
+  wires(P.body, [-0.05, 1.0, -0.12], [-0.06, 1.3, -0.1]);
+  P.head = pivot(P.body, 0, 1.24, 0);
+  add(P.head, S(0.34, 32, 24), M(0xffffff, { map: stripeTex(), r: 0.45 }), 0, 0.42, 0, 0, 0, 0, 1, 1.2, 1);
+  add(P.head, new THREE.TorusGeometry(0.33, 0.014, 6, 30), darkMetal, 0, 0.42, 0, 0, Math.PI / 2, 0, 1, 1.2, 1);
+  const lidMat = M(0xe8b04a, { r: 0.5 });
+  P.eyes = [eye(P.head, -0.12, 0.52, 0.27, 0.085, 0x7b4a12, lidMat), eye(P.head, 0.12, 0.52, 0.27, 0.085, 0x7b4a12, lidMat)];
+  add(P.head, B(0.1, 0.025, 0.03), black, -0.12, 0.65, 0.29, 0, 0, -0.1);
+  add(P.head, B(0.1, 0.025, 0.03), black, 0.12, 0.65, 0.29, 0, 0, 0.1);
+  add(P.head, S(0.04, 10, 8), M(0xd98b3a), 0, 0.43, 0.34);
+  const stache = M(0x1a1410, { r: 0.8 });
+  for (const s of [-1, 1]) {
+    add(P.head, new THREE.CapsuleGeometry(0.035, 0.13, 4, 10), stache, 0.08 * s, 0.355, 0.325, 0, 0, Math.PI / 2 - 0.25 * s);
+    add(P.head, new THREE.TorusGeometry(0.035, 0.016, 6, 12, Math.PI * 1.4), stache, 0.17 * s, 0.39, 0.29, 0, 0.4 * s, s > 0 ? 0.2 : Math.PI - 0.2);
+  }
+  add(P.head, B(0.12, 0.04, 0.04), black, 0, 0.29, 0.32);
+  P.jaw = pivot(P.head, 0, 0.27, 0.31);
+  add(P.jaw, B(0.12, 0.035, 0.04), M(0xe8b04a));
+  for (const s of [-1, 1]) bolt(P.jaw, 0.07 * s, 0, 0.01, 0.012);
+  P.hat = pivot(P.head, 0, 0.8, 0); P.hat.rotation.z = -0.12;
+  add(P.hat, C(0.3, 0.3, 0.03, 26), black, 0, 0, 0);
+  add(P.hat, C(0.2, 0.21, 0.42, 24), black, 0, 0.22, 0);
+  add(P.hat, C(0.212, 0.212, 0.07, 24), gold, 0, 0.06, 0);
+  add(P.hat, C(0.03, 0.03, 0.06, 8), darkMetal, 0, -0.02, 0);
+
+  P.anim = (t, k) => {
+    P.body.rotation.y = Math.sin(t * 1.2) * 0.25 * k;
+    P.body.rotation.z = Math.sin(t * 2.4) * 0.05 * k;
+    const shakeL = Math.sin(t * 16), shakeR = Math.sin(t * 16 + Math.PI);
+    const up = Math.sin(t * 0.8);
+    P.arms[0].sh.rotation.x = (-0.4 - Math.max(0, up) * 1.4) * k;
+    P.arms[1].sh.rotation.x = (-0.4 - Math.max(0, -up) * 1.4) * k;
+    P.arms[0].sh.rotation.z = -0.15 - 0.35 * k; P.arms[1].sh.rotation.z = 0.15 + 0.35 * k;
+    P.arms[0].el.rotation.x = -1.6 + shakeL * 0.28 * k;
+    P.arms[1].el.rotation.x = -1.6 + shakeR * 0.28 * k;
+    P.head.rotation.z = Math.sin(t * 22) * 0.035 * k;
+    const tip = Math.max(0, Math.sin(t * 0.6 - 1)) ** 8;
+    P.hat.position.y = 0.8 + tip * 0.18 * k; P.hat.rotation.x = -tip * 0.5 * k;
+    P.jaw.position.y = 0.27 - Math.max(0, Math.sin(t * 6)) * 0.035 * k;
+    P.legs[0].rotation.x = Math.sin(t * 2.4) * 0.12 * k; P.legs[1].rotation.x = -Math.sin(t * 2.4) * 0.12 * k;
+  };
+  return { g, P };
+}
+
+// =====================================================================
+// 4. ENTREPRENEUR TOM — business cat, card collector
+// =====================================================================
+function makeTom() {
+  const g = new THREE.Group(), P = {};
+  const fur = M(0x8d9099, { r: 0.85 }), furW = M(0xf2efe9, { r: 0.85 }), pink = M(0xf29bb0, { r: 0.6 });
+  const pin = tex(128, 128, (c, w, h) => { c.fillStyle = '#2b2d36'; c.fillRect(0, 0, w, h); c.fillStyle = '#5a5e6c'; for (let x = 6; x < w; x += 16) c.fillRect(x, 0, 2, h); }, [3, 3]);
+  const suit = M(0xffffff, { map: pin, r: 0.65 });
+  const shoe = M(0x5a3214, { r: 0.35, m: 0.1 }), gold = M(0xe0b23a, { r: 0.3, m: 0.9 }), tieM = M(0xb3121f, { r: 0.45 });
+  const tabby = tex(512, 256, (c, w, h) => {
+    c.fillStyle = '#8d9099'; c.fillRect(0, 0, w, h); c.fillStyle = '#5f626b';
+    for (let i = 0; i < 9; i++) { const x = w * 0.25 + (i - 4) * 18; c.beginPath(); c.moveTo(x - 6, 0); c.lineTo(x + 6, 0); c.lineTo(x + 2, 60 - Math.abs(i - 4) * 8); c.lineTo(x - 2, 60 - Math.abs(i - 4) * 8); c.fill(); }
+    for (let i = 0; i < 10; i++) { const x = (i / 10) * w + 30; c.fillRect(x, 60, 8, 50); }
+  });
+
+  P.legs = [];
+  for (const s of [-1, 1]) {
+    const hip = pivot(g, 0.15 * s, 0.85, 0);
+    add(hip, C(0.09, 0.085, 0.62, 14), suit, 0, -0.31, 0);
+    seam(hip, 0, -0.3, 0, 0.088, Math.PI / 2);
+    add(hip, C(0.03, 0.03, 0.12, 10), steel, 0, -0.68, 0);
+    joint(hip, 0, -0.73, 0, 0.045);
+    add(hip, B(0.15, 0.09, 0.3), shoe, 0, -0.8, 0.05);
+    add(hip, S(0.075, 12, 8), shoe, 0, -0.8, 0.19, 0, 0, 0, 1, 0.6, 0.8);
+    P.legs.push(hip);
+  }
+  P.body = pivot(g, 0, 0.85, 0);
+  add(P.body, new THREE.CapsuleGeometry(0.33, 0.45, 8, 20), suit, 0, 0.45, 0, 0, 0, 0, 1, 1, 0.82);
+  seam(P.body, 0, 0.06, 0, 0.29, Math.PI / 2);
+  add(P.body, B(0.17, 0.32, 0.03), M(0xf7f7f7), 0, 0.74, 0.27);
+  add(P.body, B(0.065, 0.05, 0.04), tieM, 0, 0.87, 0.29);
+  add(P.body, C(0.035, 0.065, 0.4, 4), tieM, 0, 0.63, 0.285, 0, Math.PI / 4, 0, 1, 1, 0.35);
+  for (const s of [-1, 1]) add(P.body, B(0.09, 0.36, 0.03), M(0x1c1d24, { r: 0.5 }), 0.11 * s, 0.73, 0.275, 0, 0, 0.32 * s);
+  add(P.body, C(0.15, 0.19, 0.08, 18), M(0xf7f7f7), 0, 0.97, 0);
+  const badge = add(P.body, new THREE.PlaneGeometry(0.12, 0.05), M(0xffffff, { map: label('CEO', { w: 128, h: 52, bg: '#e0b23a', fg: '#2b2d36', font: 'bold 36px Trebuchet MS', border: null }), r: 0.3, m: 0.4 }), -0.19, 0.62, 0.262, 0, -0.45, 0);
+  badge.castShadow = false;
+  add(P.body, B(0.08, 0.04, 0.02), M(0xb3121f), 0.17, 0.66, 0.265, 0, 0.45, 0);
+  // back panel
+  add(P.body, B(0.34, 0.4, 0.08), darkMetal, 0, 0.55, -0.29);
+  grille(P.body, 0, 0.62, -0.335, 0.07, Math.PI);
+  for (const [x, y] of [[-0.14, 0.72], [0.14, 0.72], [-0.14, 0.38], [0.14, 0.38]]) bolt(P.body, x, y, -0.335, 0.016);
+  // tail: fur segments on a jointed metal spine
+  P.tail = [];
+  let par = pivot(P.body, 0, 0.12, -0.26); par.rotation.x = -2.1;
+  add(par, C(0.06, 0.06, 0.05, 10), darkMetal, 0, -0.01, 0);
+  for (let i = 0; i < 8; i++) {
+    const r = 0.05 - i * 0.003;
+    add(par, S(r, 10, 8), fur, 0, 0.055, 0, 0, 0, 0, 1, 1.3, 1);
+    add(par, new THREE.TorusGeometry(r * 0.8, 0.008, 4, 10), darkMetal, 0, 0.1, 0, Math.PI / 2);
+    P.tail.push(par);
+    const nx = pivot(par, 0, 0.1, 0); nx.rotation.x = 0.32; par = nx;
+  }
+  add(par, S(0.045, 10, 8), furW, 0, 0.03, 0);
+  P.arms = [];
+  for (const s of [-1, 1]) {
+    const sh = pivot(P.body, 0.4 * s, 0.85, 0); joint(sh, 0, 0, 0, 0.065);
+    add(sh, C(0.072, 0.068, 0.3, 12), suit, 0, -0.15, 0);
+    add(sh, C(0.025, 0.025, 0.1, 8), steel, 0, -0.33, 0);
+    const el = pivot(sh, 0, -0.36, 0); joint(el, 0, 0, 0, 0.05);
+    add(el, C(0.064, 0.058, 0.24, 12), suit, 0, -0.14, 0);
+    add(el, C(0.066, 0.066, 0.04, 12), M(0xf7f7f7), 0, -0.27, 0);
+    add(el, C(0.028, 0.028, 0.08, 8), steel, 0, -0.31, 0);
+    const hand = pivot(el, 0, -0.35, 0);
+    add(hand, S(0.075, 14, 10), fur);
+    for (let f = -1; f <= 1; f++) add(hand, S(0.028, 8, 6), pink, f * 0.03, -0.055, 0.04);
+    P.arms.push({ sh, el, hand });
+  }
+  add(P.arms[1].el, C(0.07, 0.07, 0.035, 14), gold, 0, -0.22, 0);
+  const cardTex = tex(256, 160, (c, w, h) => {
+    c.fillStyle = '#fbf8f0'; c.fillRect(0, 0, w, h); c.fillStyle = '#e0b23a'; c.fillRect(0, 0, 20, h);
+    c.fillStyle = '#2b2d36'; c.font = 'bold 30px Georgia'; c.fillText('TOM', 34, 56);
+    c.font = '18px Georgia'; c.fillText('ENTERPRISES', 34, 84); c.fillText('Chief Everything', 34, 120);
+  });
+  const cardM = M(0xffffff, { map: cardTex, r: 0.7 });
+  const cardGeo = B(0.15, 0.094, 0.004);
+  const fan = pivot(P.arms[1].hand, 0, -0.02, 0.06); fan.rotation.x = 1.25;
+  for (let i = 0; i < 5; i++) { const c = pivot(fan); c.rotation.z = (i - 2) * 0.28; add(c, cardGeo, cardM, 0, 0.07, i * 0.004); }
+  P.fan = fan;
+  P.flyer = add(g, cardGeo, cardM, 0, -5, 0); P.flyer.visible = false;
+  const leather = M(0x6b3b17, { r: 0.45 });
+  const brief = pivot(P.arms[0].hand, 0, -0.08, 0);
+  add(brief, new THREE.TorusGeometry(0.05, 0.012, 6, 14, Math.PI), M(0x2a1608), 0, -0.02, 0, 0, Math.PI / 2, Math.PI);
+  add(brief, B(0.1, 0.27, 0.4), leather, 0, -0.18, 0);
+  for (const z of [-0.1, 0.1]) add(brief, B(0.105, 0.03, 0.04), gold, 0, -0.06, z);
+  P.brief = brief;
+  // mechanical neck
+  ribbed(P.body, 0, 1.06, 0, 0.12, 0.14, 4);
+  for (const s of [-1, 1]) piston(P.body, [0.12 * s, 0.96, -0.04], [0.08 * s, 1.16, -0.04], 0.011);
+  P.head = pivot(P.body, 0, 1.1, 0);
+  add(P.head, S(0.38, 30, 22), M(0xffffff, { map: tabby, r: 0.85 }), 0, 0.3, 0, 0, 0, 0, 1.05, 0.95, 1);
+  seam(P.head, 0, 0.3, 0, 0.395, 0, 0);
+  P.ears = [];
+  for (const s of [-1, 1]) {
+    const ear = pivot(P.head, 0.2 * s, 0.56, -0.02); ear.rotation.z = -0.38 * s;
+    add(ear, C(0.04, 0.04, 0.05, 10), darkMetal, 0, -0.01, 0);
+    add(ear, new THREE.ConeGeometry(0.12, 0.25, 4), fur, 0, 0.1, 0, 0, Math.PI / 4, 0, 1, 1, 0.55);
+    add(ear, new THREE.ConeGeometry(0.07, 0.16, 4), pink, 0, 0.08, 0.035, 0, Math.PI / 4, 0, 1, 1, 0.4);
+    P.ears.push(ear);
+  }
+  for (const s of [-1, 1]) add(P.head, S(0.11, 14, 10), furW, 0.07 * s, 0.17, 0.32);
+  P.jaw = pivot(P.head, 0, 0.1, 0.24);
+  add(P.jaw, S(0.08, 12, 8), furW, 0, -0.01, 0.06);
+  for (const s of [-1, 1]) bolt(P.head, 0.15 * s, 0.11, 0.3, 0.014);
+  add(P.head, S(0.045, 10, 8), pink, 0, 0.255, 0.42, 0, 0, 0, 1.3, 0.8, 0.8);
+  const wh = M(0xffffff, { r: 0.3 });
+  for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) add(P.head, C(0.005, 0.005, 0.3, 4), wh, 0.24 * s, 0.19 + i * 0.03, 0.34, 0, 0, Math.PI / 2 + i * 0.15 * s);
+  const lid = M(0x8d9099, { r: 0.85 });
+  P.eyes = [eye(P.head, -0.14, 0.37, 0.3, 0.09, 0x3ccf5a, lid, { slit: true }), eye(P.head, 0.14, 0.37, 0.3, 0.09, 0x3ccf5a, lid, { slit: true })];
+  add(P.head, B(0.12, 0.025, 0.03), black, -0.14, 0.5, 0.32, 0, 0, -0.25);
+  add(P.head, B(0.12, 0.025, 0.03), black, 0.14, 0.52, 0.32, 0, 0, 0.05);
+  const shades = pivot(P.head, 0, 0.6, 0.24); shades.rotation.x = -0.75;
+  for (const s of [-1, 1]) add(shades, B(0.13, 0.065, 0.02), M(0x111111, { r: 0.1, m: 0.6 }), 0.085 * s, 0, 0);
+  add(shades, B(0.05, 0.015, 0.015), gold, 0, 0.01, 0);
+
+  P.anim = (t, k) => {
+    P.body.rotation.y = Math.sin(t * 0.7) * 0.15 * k;
+    P.tail.forEach((s, i) => { s.rotation.z = Math.sin(t * 2.2 - i * 0.6) * 0.18; });
+    P.ears[0].rotation.x = Math.max(0, Math.sin(t * 3.1)) ** 20 * -0.4;
+    const c = (t % 4) / 4;
+    const wind = c < 0.55 ? 0 : c < 0.7 ? (c - 0.55) / 0.15 : Math.max(0, 1 - (c - 0.7) / 0.1);
+    P.arms[1].sh.rotation.x = (-0.5 - wind * 0.6) * k;
+    P.arms[1].el.rotation.x = -1.25 + wind * 0.7 * k;
+    P.arms[1].sh.rotation.z = 0.15;
+    P.fan.rotation.x = 1.25 - wind * 0.7 * k;
+    if (k > 0.5 && c > 0.7) {
+      const f = (c - 0.7) / 0.3; P.flyer.visible = true;
+      P.flyer.position.set(0.5 - f * 0.3, 1.45 + f * 1.4 - f * f * 2.85, 0.3 + f * 1.6);
+      P.flyer.rotation.set(f * 9, f * 4, f * 2);
+    } else P.flyer.visible = false;
+    P.arms[0].sh.rotation.x = Math.sin(t * 1.4) * 0.08 * k;
+    P.arms[0].sh.rotation.z = -0.12;
+    P.brief.rotation.x = Math.sin(t * 1.4 + 0.5) * 0.12 * k;
+    P.head.rotation.z = Math.sin(t * 0.9) * 0.1 * k;
+    P.jaw.rotation.x = Math.max(0, Math.sin(t * 5)) * 0.25 * k;
+  };
+  return { g, P };
+}
+
+// =====================================================================
+// 5. ??? — the man from the first night
+// =====================================================================
+function makeMan() {
+  const g = new THREE.Group(), P = {};
+  const coat = M(0x121216, { r: 0.8 }), coatD = M(0x1a1a1e, { r: 0.8 }), pants = M(0x0b0b0e, { r: 0.8 });
+  const skin = M(0xcbc6ba, { r: 0.7 }), hatM = M(0x0d0d10, { r: 0.7 }), shoeM = M(0x111111, { r: 0.4 });
+  const hollow = new THREE.MeshBasicMaterial({ color: 0x050505 });
+  const pin = M(0x222222, { e: 0xffffff, ei: 0.12 }); glowMats.push(pin);
+  const bx = (p, w, h, d, m, x, y, z) => add(p, B(w, h, d), m, x, y, z);
+
+  // legs: thigh, knee joint, shin, ankle joint, shoe
+  P.legs = [];
+  for (const s of [-1, 1]) {
+    const hip = pivot(g, 0.11 * s, 1.0, 0);
+    joint(hip, 0, 0, 0, 0.06);
+    bx(hip, 0.17, 0.42, 0.19, pants, 0, -0.24, 0);
+    const knee = pivot(hip, 0, -0.48, 0); joint(knee, 0, 0, 0, 0.06);
+    bx(knee, 0.15, 0.32, 0.17, pants, 0, -0.2, 0);
+    add(knee, C(0.025, 0.025, 0.08, 8), steel, 0, -0.38, 0);
+    joint(knee, 0, -0.41, 0, 0.04);
+    bx(knee, 0.19, 0.1, 0.29, shoeM, 0, -0.47, 0.04);
+    P.legs.push({ hip, knee });
+  }
+  P.body = pivot(g);
+  bx(P.body, 0.46, 0.72, 0.24, coat, 0, 1.36, 0);
+  bx(P.body, 0.47, 0.06, 0.25, coat, 0, 1.7, 0);
+  bx(P.body, 0.5, 0.36, 0.28, coat, 0, 0.84, 0);   // coat tail, short enough to show the knees
+  bx(P.body, 0.52, 0.08, 0.3, coatD, 0, 1.0, 0);
+  ribbed(P.body, 0, 1.76, 0, 0.09, 0.1, 3);
+
+  // head
+  P.head = pivot(P.body, 0, 1.8, 0);
+  bx(P.head, 0.34, 0.38, 0.32, skin, 0, 0.19, 0);
+  for (const x of [-0.075, 0.075]) {
+    add(P.head, B(0.085, 0.11, 0.02), hollow, x, 0.205, 0.162).castShadow = false;
+    add(P.head, S(0.02, 8, 6), pin, x, 0.205, 0.168);
+  }
+  // mouth line runs round the sides as a jaw seam, with hinge bolts
+  add(P.head, B(0.2, 0.012, 0.02), hollow, 0, 0.1, 0.162).castShadow = false;
+  for (const s of [-1, 1]) {
+    add(P.head, B(0.02, 0.012, 0.22), hollow, 0.171 * s, 0.1, 0.05).castShadow = false;
+    bolt(P.head, 0.172 * s, 0.1, -0.06, 0.02, 'x');
+  }
+  bx(P.head, 0.36, 0.09, 0.34, hatM, 0, 0.425, 0);
+  bx(P.head, 0.36, 0.22, 0.06, hatM, 0, 0.29, -0.165);
+  add(P.head, C(0.3, 0.3, 0.025, 24), hatM, 0, 0.45, 0);
+  add(P.head, C(0.17, 0.19, 0.2, 18), hatM, 0, 0.56, 0);
+
+  // arms: sleeve, elbow joint, forearm, wrist joint, hand
+  P.arms = [];
+  for (const s of [-1, 1]) {
+    const sh = pivot(P.body, 0.31 * s, 1.66, 0); joint(sh, 0, 0, 0, 0.065);
+    bx(sh, 0.15, 0.28, 0.16, coat, 0, -0.16, 0);
+    const el = pivot(sh, 0, -0.33, 0); joint(el, 0, 0, 0, 0.055);
+    bx(el, 0.13, 0.2, 0.14, coat, 0, -0.12, 0);
+    add(el, C(0.022, 0.022, 0.06, 8), steel, 0, -0.25, 0);
+    joint(el, 0, -0.28, 0, 0.035);
+    const hand = pivot(el, 0, -0.36, 0);
+    bx(hand, 0.1, 0.13, 0.08, skin, 0, 0, 0);
+    for (let f = -1; f <= 1; f++) add(hand, C(0.012, 0.012, 0.07, 6), steel, f * 0.03, -0.09, 0, 0, 0, 0);
+    P.arms.push({ sh, el, hand });
+  }
+  // the pepperoni pizza he never eats
+  P.arms[1].el.rotation.x = -1.45;
+  const pz = pivot(P.arms[1].hand, 0, -0.04, 0); pz.rotation.x = 1.45;
+  add(pz, C(0.24, 0.24, 0.03, 24), M(0xd9a35a, { r: 0.8 }), 0, 0.02, 0.14);
+  add(pz, C(0.21, 0.21, 0.012, 24), M(0xe8c65a, { r: 0.7 }), 0, 0.04, 0.14);
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, r = i ? 0.12 : 0; add(pz, C(0.035, 0.035, 0.012, 12), M(0xa8281e, { r: 0.6 }), Math.cos(a) * r, 0.05, 0.14 + Math.sin(a) * r); }
+  g.scale.set(1.06, 1.12, 1.06);
+
+  P.eyes = [];
+  P.anim = (t) => {
+    // he barely moves: a sudden head tilt, held, then snapped back
+    const c = t % 7;
+    P.head.rotation.z = c > 4.5 && c < 6.2 ? 0.28 : 0;
+    P.arms[0].hand.rotation.x = c > 5 && c < 5.15 ? 0.4 : 0;
+  };
+  return { g, P };
+}
+
+// ---------- the stage ----------
+const checker = tex(256, 256, (c) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { c.fillStyle = (i + j) % 2 ? '#111' : '#e9e4d8'; c.fillRect(i * 32, j * 32, 32, 32); } }, [12, 12]);
+const floor = add(scene, new THREE.PlaneGeometry(40, 40), M(0xffffff, { map: checker, r: 0.55 }), 0, 0, 4, -Math.PI / 2);
+floor.castShadow = false;
+const planks = tex(256, 64, (c, w, h) => { c.fillStyle = '#6b3f1d'; c.fillRect(0, 0, w, h); c.strokeStyle = '#4a2a12'; c.lineWidth = 3; for (let x = 0; x < w; x += 32) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } }, [8, 1]);
+add(scene, B(12, 0.6, 3.6), M(0xffffff, { map: planks, r: 0.7 }), 0, 0.3, 0);
+add(scene, B(12.1, 0.12, 0.12), M(0xe0b23a, { r: 0.3, m: 0.9 }), 0, 0.6, 1.8);
+add(scene, B(12, 0.5, 0.04), M(0x7a1b1b), 0, 0.3, 1.81);
+// curtain
+const curtainM = M(0x9c1420, { r: 0.85 });
+for (let i = 0; i < 34; i++) add(scene, C(0.22, 0.22, 6.2, 10), curtainM, -6.6 + i * 0.4, 3.1, -1.9);
+add(scene, B(13.6, 0.7, 0.3), M(0x7d0f19, { r: 0.8 }), 0, 6, -1.7);
+add(scene, B(13.6, 0.08, 0.32), M(0xe0b23a, { r: 0.3, m: 0.9 }), 0, 5.62, -1.68);
+const banner = add(scene, new THREE.PlaneGeometry(5.6, 0.9), M(0xffffff, { map: label('★ SHOWTIME ★', { w: 1024, h: 160, font: 'bold 110px Trebuchet MS' }), r: 0.5 }), 0, 4.9, -1.6);
+banner.castShadow = false;
+// bunting
+const flagCols = [0xe63946, 0xffb703, 0x2a9d8f, 0x8338ec, 0x1d4fb8];
+for (let i = 0; i < 28; i++) {
+  const x = -6.2 + i * 0.46, y = 4.25 - Math.sin((i / 27) * Math.PI) * 0.35;
+  add(scene, new THREE.ConeGeometry(0.16, 0.34, 3), M(flagCols[i % 5], { r: 0.8, side: THREE.DoubleSide }), x, y, -1.4, Math.PI, 0, 0, 1, 1, 0.1);
+}
+
+// lighting
+const hemi = new THREE.HemisphereLight(0xffeedd, 0x332244, 0.7); scene.add(hemi);
+const fill = new THREE.DirectionalLight(0xffffff, 0.8); fill.position.set(3, 8, 9); scene.add(fill);
+const spots = [];
+
+// ---------- characters ----------
+const ROSTER = [
+  { make: makeBucketBob, name: 'Bucket Bob', price: '$150', tag: 'Starter · Homemade act',
+    desc: 'Somebody jammed a bucket on a broom, taped another broom across it and gave him mittens. Hops around on his bristles and waves. Cheapest act on the market, and it shows.',
+    acts: ['Bristle hop', 'Mitten wave', 'Bucket wobble'] },
+  { make: makeDucky, name: '#1 Ducky', price: '$350', tag: 'Budget · Sports mascot',
+    desc: 'The undisputed number one fan of... something. Waddles, quacks and pumps his giant foam finger to get the crowd going.',
+    acts: ['Foam-finger hype pump', 'Waddle dance', 'Quack chant'] },
+  { make: makeMayor, name: 'Maracas Mayor', price: '$700', tag: 'Mid-range · Civic showman',
+    desc: 'His head is a maraca and his body is a suit. Shakes out a rhythm with a maraca in each hand and tips his top hat to the voters.',
+    acts: ['Double-maraca rhythm', 'Hat tip', 'Campaign sway'] },
+  { make: makeTom, name: 'Entrepreneur Tom', price: '$1,200', tag: 'Premium · Business cat',
+    desc: 'A business cat who collects business cards. Carries a briefcase, keeps his shades on his forehead and flicks his own card at customers.',
+    acts: ['Card flick', 'Briefcase strut', 'Smug tail swish'] },
+  { make: makeMan, name: '???', price: '$0', tag: 'Already delivered',
+    desc: "He's been with you since the first night.",
+    acts: ['Stands very still', 'Holds the pepperoni', '...'] },
+];
+const chars = ROSTER.map((r, i) => {
+  const c = r.make(); const x = -4.8 + i * 2.4;
+  c.g.position.set(x, 0.6, 0.2); scene.add(c.g);
+  c.info = r; c.x = x; c.blink = Math.random() * 3; c.yaw = 0; c.servoT = 0;
+  const sp = new THREE.SpotLight(0xfff1d0, 70, 0, 0.42, 0.55, 2);
+  sp.position.set(x, 7, 4.5); sp.target.position.set(x, 1.4, 0.2);
+  sp.castShadow = true; sp.shadow.mapSize.set(1024, 1024); sp.shadow.bias = -0.0004;
+  scene.add(sp, sp.target); spots.push(sp);
+  // nameplate on stage lip
+  const plate = add(scene, new THREE.PlaneGeometry(1.5, 0.3), M(0xffffff, { map: label(r.name.toUpperCase() + '  ' + r.price, { w: 768, h: 150, font: 'bold 58px Trebuchet MS' }), r: 0.5 }), x, 0.3, 1.87);
+  plate.castShadow = false;
+  c.g.traverse(o => { o.userData.char = c; });
+  return c;
+});
+
+// ---------- UI ----------
+const bar = document.getElementById('bar'), card = document.getElementById('card');
+let focus = -1;
+const camGoal = new THREE.Vector3(0, 2.6, 10.5), tgtGoal = new THREE.Vector3(0, 1.5, 0);
+function showCard(i) {
+  const close = `<button class="x" title="Close">✕</button>`;
+  if (i < 0) {
+    card.innerHTML = close + `<h2>Starter lineup</h2><div class="tag">New pizzeria · Animatronics shop</div>
+      <p>Four starter animatronics at different price points, and one you don't remember ordering. Click one to look closer, or turn on night mode to see how they behave after closing.</p>
+      <ul>${ROSTER.map(r => `<li><b>${r.name}</b> · ${r.price}</li>`).join('')}</ul>`;
+  } else {
+    const r = ROSTER[i];
+    card.innerHTML = close + `<span class="price">${r.price}</span><h2>${r.name}</h2><div class="tag">${r.tag}</div><p>${r.desc}</p><ul>${r.acts.map(a => `<li>${a}</li>`).join('')}</ul>`;
+  }
+}
+function setFocus(i) {
+  focus = i;
+  [...bar.children].forEach((b, j) => b.classList.toggle('on', j === i + 1));
+  if (i < 0) { camGoal.set(0, 2.6, 10.5); tgtGoal.set(0, 1.5, 0); }
+  else { const x = chars[i].x; camGoal.set(x + 0.9, 2.4, 5.4); tgtGoal.set(x, 1.65, 0.2); }
+  moving = 1.2; showCard(i);
+}
+let moving = 0;
+const infoBtn = document.getElementById('infoBtn');
+card.addEventListener('click', e => { if (e.target.classList.contains('x')) { card.classList.add('hide'); infoBtn.classList.add('show'); } });
+infoBtn.onclick = () => { card.classList.remove('hide'); infoBtn.classList.remove('show'); };
+['All', ...ROSTER.map(r => r.name)].forEach((n, j) => {
+  const b = document.createElement('button'); b.textContent = n; b.onclick = () => setFocus(j - 1); bar.appendChild(b);
+});
+setFocus(-1);
+
+let night = false;
+const nightBtn = document.getElementById('night');
+nightBtn.onclick = () => { night = !night; nightBtn.classList.toggle('on', night); };
+const spinBtn = document.getElementById('spin');
+spinBtn.onclick = () => { controls.autoRotate = !controls.autoRotate; spinBtn.classList.toggle('on', controls.autoRotate); };
+controls.autoRotateSpeed = 1.2;
+controls.addEventListener('start', () => { moving = 0; });
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(chars.map(c => c.g), true)[0];
+  if (hit && hit.object.userData.char) setFocus(chars.indexOf(hit.object.userData.char));
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// ---------- loop ----------
+const clock = new THREE.Clock(); let perf = 1, nightK = 0; const tmp = new THREE.Vector3();
+function loop() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  perf += ((night ? 0 : 1) - perf) * Math.min(1, dt * 2.5);
+  nightK += ((night ? 1 : 0) - nightK) * Math.min(1, dt * 2);
+  const flicker = night ? (Math.random() < 0.03 ? 0.2 : 1) : 1;
+  hemi.intensity = 0.7 - nightK * 0.66; fill.intensity = 0.8 - nightK * 0.78;
+  spots.forEach(s => { s.intensity = (70 - nightK * 68) * flicker; });
+  scene.background.setRGB(0.082 - nightK * 0.06, 0.067 - nightK * 0.05, 0.11 - nightK * 0.07);
+  glowMats.forEach(m => { m.emissiveIntensity = 0.12 + nightK * 2.6; });
+
+  for (const c of chars) {
+    c.P.anim(t + c.x, perf, dt);
+    // blinking
+    c.blink -= dt; let lidX = null;
+    if (c.blink < 0) { lidX = 1.35; if (c.blink < -0.12) c.blink = 2 + Math.random() * 3; }
+    c.P.eyes.forEach(e => {
+      const base = c.info.name === 'Entrepreneur Tom' ? 0.15 : -0.35;
+      e.lid.rotation.x = lidX ?? (night ? base - 0.25 : base);
+    });
+    // at night: performance stops, heads servo-snap to track the camera
+    c.servoT -= dt;
+    if (c.servoT < 0) {
+      c.servoT = night ? 0.18 + Math.random() * 0.25 : 0.6;
+      tmp.copy(camera.position); c.g.worldToLocal(tmp);
+      const want = night ? THREE.MathUtils.clamp(Math.atan2(tmp.x, tmp.z), -1.3, 1.3) : 0;
+      c.yaw += (want - c.yaw) * (night ? 0.7 : 0.4);
+      c.pitch = night ? THREE.MathUtils.clamp(-Math.atan2(tmp.y - 2, Math.hypot(tmp.x, tmp.z)) * 0.5, -0.3, 0.3) : 0;
+    }
+    c.P.head.rotation.y += (c.yaw - c.P.head.rotation.y) * Math.min(1, dt * 18);
+    c.P.eyes.forEach(e => { e.look.rotation.y = night ? 0 : Math.sin(t * 0.8 + c.x) * 0.25; });
+  }
+  if (moving > 0) {
+    moving -= dt; const a = Math.min(1, dt * 3.5);
+    camera.position.lerp(camGoal, a); controls.target.lerp(tgtGoal, a);
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+loop();
+window.__chars = chars;
+window.__setNight = v => { night = v; };
+window.__focus = setFocus;
+</script>
+</body>
+</html>

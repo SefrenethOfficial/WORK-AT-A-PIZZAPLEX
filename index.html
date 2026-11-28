@@ -568,8 +568,8 @@ let rdrag=false;const mouse={x:0,y:0,px:innerWidth/2,py:innerHeight/2};
 canvas.addEventListener('mousedown',e=>{if(!G.active||BP.on)return;if(e.button===2){rdrag=true;canvas.style.cursor='none';}});
 addEventListener('mouseup',e=>{if(e.button===2){rdrag=false;canvas.style.cursor='';}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-document.addEventListener('mousemove',e=>{mouse.px=e.clientX;mouse.py=e.clientY;mouse.x=e.clientX/innerWidth*2-1;mouse.y=-(e.clientY/innerHeight)*2+1;
-  if(!G.active||!rdrag)return;G.yaw-=e.movementX*.006;G.pitch=clamp(G.pitch-e.movementY*.006,-1.2,.9);});
+document.addEventListener('mousemove',e=>{const lk=document.pointerLockElement===canvas;if(lk){mouse.px=innerWidth/2;mouse.py=innerHeight/2;mouse.x=0;mouse.y=0;}else{mouse.px=e.clientX;mouse.py=e.clientY;mouse.x=e.clientX/innerWidth*2-1;mouse.y=-(e.clientY/innerHeight)*2+1;}
+  if(!G.active||!(rdrag||lk||(typeof SEAT!=='undefined'&&SEAT.ldrag)))return;G.yaw-=e.movementX*.006;G.pitch=clamp(G.pitch-e.movementY*.006,-1.2,.9);});
 // zoom: wheel or I/O, smoothly from first person (0) out to a wide view (22)
 function zoomBy(dir){const step=Math.max(.7,G.distT*.18);G.distT=clamp(G.distT+dir*step,0,22);if(dir<0&&G.distT<1.2)G.distT=0;if(dir>0&&G.distT>0&&G.distT<1.2)G.distT=1.2;}
 addEventListener('wheel',e=>{if(BP.on){BP.h=clamp(BP.h+Math.sign(e.deltaY)*3,10,60);return;}if(G.active)zoomBy(Math.sign(e.deltaY));},{passive:true});
@@ -1264,10 +1264,10 @@ function toggleLock(){if(!doorLocked&&doorOpen>.15){toast('Close the door first 
 const streetLight=new THREE.PointLight(0xffa850,0,26,1.4);streetLight.position.set(18.9,5.15,19);scene.add(streetLight);
 const streetBulb=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),new THREE.MeshBasicMaterial({color:0x332211}));streetBulb.position.set(18.9,5.35,19);scene.add(streetBulb);
 for(const l of [ovenLight,termGlow,streetLight])l.userData.noDim=true;
-function setNight(n){clk.night=n;lightMul=n?.38:1;const U=sky.material.uniforms;U.top.value.setHex(n?0x03050d:0x3b8fe0);U.bottom.value.setHex(n?0x10162a:0xd8efff);
-  scene.fog.color.setHex(n?0x070a14:0xcfe8ff);scene.fog.near=n?18:90;scene.fog.far=n?110:300;
-  sun.intensity=n?.28:2.4;sun.color.setHex(n?0x8fa8ff:0xfff2dc);hemi.intensity=n?.16:1.1;hemi.color.setHex(n?0x2a3550:0xe8f4ff);hemi.groundColor.setHex(n?0x0e0e10:0xb9a27a);
-  renderer.toneMappingExposure=n?.95:1;streetLight.intensity=n?28:0;streetBulb.material.color.setHex(n?0xffc070:0x332211);
+function setNight(n){clk.night=n;lightMul=n?.13:1;const U=sky.material.uniforms;U.top.value.setHex(n?0x010205:0x3b8fe0);U.bottom.value.setHex(n?0x05070e:0xd8efff);
+  scene.fog.color.setHex(n?0x020308:0xcfe8ff);scene.fog.near=n?5:90;scene.fog.far=n?46:300;
+  sun.intensity=n?.06:2.4;sun.color.setHex(n?0x8fa8ff:0xfff2dc);hemi.intensity=n?.04:1.1;hemi.color.setHex(n?0x2a3550:0xe8f4ff);hemi.groundColor.setHex(n?0x0e0e10:0xb9a27a);
+  renderer.toneMappingExposure=n?.8:1;streetLight.intensity=n?16:0;streetBulb.material.color.setHex(n?0xffc070:0x332211);
   scene.traverse(o=>{if(o.isPointLight&&!o.userData.noDim&&!tubes.some(t=>t.l===o)){if(o.userData.base==null)o.userData.base=o.intensity;o.intensity=o.userData.base*lightMul;}});}
 function hudClock(){$('clock').textContent=(clk.night?'NIGHT ':'DAY ')+clk.day+' · '+fmtTime(clk.min)+(!clk.night&&clk.min>=21*60?' · CLOSED':'');}
 // staff go home at night and come back in the morning
@@ -3556,8 +3556,10 @@ function buildAct2Hard(){
   N2.doorCol={min:new V3(-12.12,0,-10.5),max:new V3(-11.88,2.6,-9),nonav:true};
   station('odoor','Office door (Q)',proxy(.3,.5,1.5,-11.8,2.2,-9.75));
   // door button inside the office, on the wall by the doorway
-  const btn=new THREE.Mesh(new THREE.BoxGeometry(.06,.22,.16),M({color:0xc62828,emissive:0x400000,roughness:.4}));btn.position.set(-12.12,1.3,-10.75);scene.add(btn);N2.btn=btn;
-  station('odoor','Office door button (Q)',proxy(.2,.4,.3,-12.2,1.1,-10.75));
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(.03,.42,.3),M({color:0x2a2a2e,roughness:.5,metalness:.6}));plate.position.set(-12.165,1.3,-10.85);scene.add(plate);
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(.26,.08),new THREE.MeshBasicMaterial({map:tex(256,80,(c,w,h)=>{c.fillStyle='#e0b000';c.fillRect(0,0,w,h);c.fillStyle='#111';c.font='bold 52px Arial';c.textAlign='center';c.fillText('DOOR',w/2,60);})}));pl.position.set(-12.183,1.45,-10.85);pl.rotation.y=-Math.PI/2;scene.add(pl);
+  const btn=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.06,18),M({color:0xc62828,emissive:0x500000,roughness:.4}));btn.rotation.z=Math.PI/2;btn.position.set(-12.21,1.27,-10.85);scene.add(btn);N2.btn=btn;
+  station('odoor','Office door button (Q)',proxy(.14,.42,.32,-12.25,1.08,-10.85));
   // generator
   const gen=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(1.5,1,.95),M({color:0xd8a21c,roughness:.5,metalness:.3}));body.position.y=.62;gen.add(body);
   const fr=new THREE.Mesh(new THREE.BoxGeometry(1.6,.12,1.05),M({color:0x2a2a2a,roughness:.7}));fr.position.y=.06;gen.add(fr);
@@ -3571,7 +3573,7 @@ function buildAct2Hard(){
   for(const i of [10,11]){const b=document.querySelector(`#camBtns button[data-i="${i}"]`);if(b)b.style.display='';}}
 function setDoor(v,quiet){if(v&&N2.out){toast2('door','No power. The door won\'t move.',3);return;}if(N2.door===v)return;N2.door=v;
   const c=N2.doorCol;const i=colliders.indexOf(c);if(v&&i<0)colliders.push(c);if(!v&&i>=0)colliders.splice(i,1);
-  if(N2.btn)N2.btn.material.color.setHex(v?0x2fa84a:0xc62828);
+  if(N2.btn){N2.btn.material.color.setHex(v?0x2fa84a:0xc62828);N2.btn.material.emissive.setHex(v?0x0a4010:0x500000);N2.btn.position.x=v?-12.19:-12.21;}
   if(!quiet){noise(.35,180,1.5,.5);tone(90,60,.3,'square',.05);}}
 function toggleDoor(){if(!ACT.two)return;if(!playerInOffice()&&!camMode){toast('You have to be in the office.');return;}setDoor(!N2.door);}
 function refuel(){if(!ACT.two)return;if(!clk.night){toast('The generator powers the building at night. Fuel cans: Shop → SAFETY.');return;}
@@ -4017,18 +4019,29 @@ function seatScreen(){if(!SEAT.scr)scene.traverse(o=>{if(o.isMesh&&o.material&&o
   #cams.seat{background:none!important;pointer-events:none}#cams.seat button{pointer-events:auto}#cams.seat #camNoise,#cams.seat #camScan{position:fixed!important;right:auto!important;bottom:auto!important}#cams.seat #camTop{position:fixed!important;right:auto!important;font-size:calc(var(--fs) * 1.1)!important;padding:4px 6px;box-sizing:border-box}
   #cams.seat #camRec{display:none}#mg.seat{background:none;pointer-events:none}#mg.seat #mgc{position:fixed;width:auto;aspect-ratio:auto;border-width:0;box-shadow:none;pointer-events:auto}#mg.seat #mgbar{position:fixed;bottom:40px;left:0;right:0}
   #seatHint{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:25;font:11px Consolas,monospace;color:#cfe;background:rgba(0,0,0,.55);padding:5px 10px;pointer-events:none}`;document.head.appendChild(st);
-  const h=document.createElement('div');h.id='seatHint';h.className='hidden';h.textContent='right-drag: look around · wheel: lean in/out · E: stand up';document.body.appendChild(h);}
+  const h=document.createElement('div');h.id='seatHint';h.className='hidden';h.textContent='left-drag: look around · wheel: lean in/out · E: stand up';document.body.appendChild(h);}
 function sit(){SEAT.on=true;SEAT.prevDist=G.distT;SEAT.prevYaw=G.yaw;SEAT.yaw0=G.yaw;SEAT.pitch0=G.pitch;SEAT.leanT=SEAT.lean=.45;me.pos.set(CHAIR.x,0,CHAIR.z);me.vel.set(0,0,0);me.facing=Math.PI/2;
   if(!SEAT.rt){SEAT.rt=new THREE.WebGLRenderTarget(512,384);SEAT.rt.texture.colorSpace=THREE.SRGBColorSpace;}$('seatHint').classList.remove('hidden');canvas.style.filter='';}
 function stand(){SEAT.on=false;const u=me.mesh.userData;for(const k of ['head','lArm','rArm'])if(u[k])u[k].visible=true;me.pos.set(-13.55,0,-10.2);me.vel.set(0,0,0);G.distT=G.dist=SEAT.prevDist;G.yaw=SEAT.prevYaw;
   const s=seatScreen();if(s){s.material.map=termT.t;s.material.color.setHex(0xffffff);s.material.needsUpdate=true;}
   for(const id of ['term','cams','mg'])$(id).classList.remove('seat','off');for(const e of [$('term'),$('camNoise'),$('camScan'),$('camTop'),$('mgc')])if(e)e.style.cssText=e.id==='camNoise'?'':'';$('seatHint').classList.add('hidden');}
 addEventListener('wheel',e=>{if(SEAT.on)SEAT.leanT=clamp(SEAT.leanT-Math.sign(e.deltaY)*.12,0,1);},{passive:true});
-canvas.addEventListener('mousedown',e=>{if(!SEAT.on)return;if(e.button===0&&camMode&&inSeatRect(e.clientX,e.clientY))shockAt();e.stopImmediatePropagation();},true);
+canvas.addEventListener('mousedown',e=>{if(!SEAT.on){if(e.button===0&&fpLockWanted()&&document.pointerLockElement!==canvas){try{canvas.requestPointerLock();}catch(er){}if(!fpLockWanted.told){fpLockWanted.told=1;toast('First person: the mouse is captured. Move it to look, click to use things. Esc lets go.');}e.stopImmediatePropagation();}return;}
+  if(e.button===0){if(camMode&&inSeatRect(e.clientX,e.clientY))shockAt();else SEAT.ldrag=true;}e.stopImmediatePropagation();},true);
+addEventListener('mouseup',e=>{if(e.button===0)SEAT.ldrag=false;});
+function fpLockWanted(){return !!(G.active&&me&&alive&&G.dist<.35&&G.distT<.35&&!uiBusy()&&!BP.on&&!SEAT.on);}
+// first-person flashlight at night
+const FLASH=new THREE.SpotLight(0xfff1d6,0,20,.42,.55,1.3);FLASH.userData.noDim=true;scene.add(FLASH,FLASH.target);let flashOn=true;
+addEventListener('keydown',e=>{if(e.code==='KeyT'&&G.active&&!uiBusy()&&clk.night){flashOn=!flashOn;tone(flashOn?900:600,flashOn?900:600,.04,'square',.03);}});
+function updateLockAndFlash(){const lk=document.pointerLockElement===canvas;if(lk&&!fpLockWanted())document.exitPointerLock();
+  const ch=$('crosshair');if(ch)ch.style.display=lk?'block':'none';
+  for(const sp of STAGE_SPOTS)if(sp.light){const fl=clk.night&&Math.random()<.015?.2:1;sp.light.intensity=clk.night?(N2.out?0:7*fl):40;}
+  const on=clk.night&&flashOn&&me&&alive&&!SEAT.on&&!BP.on&&!camMode&&!N2.scare;FLASH.intensity=on?(N2.out?14:10):0;
+  if(on){const d=new V3();camera.getWorldDirection(d);FLASH.position.copy(camera.position).addScaledVector(d,.2);FLASH.position.y-=.12;FLASH.target.position.copy(camera.position).addScaledVector(d,6);}}
 const inSeatRect=(x,y)=>SEAT.rect&&x>=SEAT.rect.l&&x<=SEAT.rect.r&&y>=SEAT.rect.t&&y<=SEAT.rect.b;
 function seatMouse(){const R=SEAT.rect;if(!R||!inSeatRect(mouse.px,mouse.py))return {x:9,y:9};return {x:(mouse.px-R.l)/(R.r-R.l)*2-1,y:-((mouse.py-R.t)/(R.b-R.t)*2-1)};}
 const _sc=[new V3(),new V3(),new V3(),new V3()];
-function seatRender(dt){const want=!!(me&&alive&&(termOpen||camMode||MG.on||GOT.on)&&!BP.on);if(want&&!SEAT.on)sit();else if(!want&&SEAT.on)stand();
+function seatRender(dt){updateLockAndFlash();const want=!!(me&&alive&&(termOpen||camMode||MG.on||GOT.on)&&!BP.on);if(want&&!SEAT.on)sit();else if(!want&&SEAT.on)stand();
   if(!SEAT.on){renderer.render(scene,camMode?secCam:BP.on?BP.cam:camera);return;}
   const scr=seatScreen();if(!scr){renderer.render(scene,camera);return;}
   // sitting pose

@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Work at a Pizzaplex</title>
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#eee;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;user-select:none}
-  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
   .hidden{display:none!important}
   button{font:inherit;cursor:pointer}
   .btn{background:#c62828;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-weight:600}
@@ -4081,7 +4082,7 @@ function updateLockAndFlash(){const lk=document.pointerLockElement===canvas;if(l
 const inSeatRect=(x,y)=>SEAT.rect&&x>=SEAT.rect.l&&x<=SEAT.rect.r&&y>=SEAT.rect.t&&y<=SEAT.rect.b;
 function seatMouse(){const R=SEAT.rect;if(!R||!inSeatRect(mouse.px,mouse.py))return {x:9,y:9};return {x:(mouse.px-R.l)/(R.r-R.l)*2-1,y:-((mouse.py-R.t)/(R.b-R.t)*2-1)};}
 const _sc=[new V3(),new V3(),new V3(),new V3()];
-function seatRender(dt){updateLockAndFlash();const want=!!(me&&alive&&(termOpen||camMode||MG.on||GOT.on)&&!BP.on);if(want&&!SEAT.on)sit();else if(!want&&SEAT.on)stand();
+function seatRender(dt){updateLockAndFlash();updateTouchUI();const want=!!(me&&alive&&(termOpen||camMode||MG.on||GOT.on)&&!BP.on);if(want&&!SEAT.on)sit();else if(!want&&SEAT.on)stand();
   if(!SEAT.on){renderer.render(scene,camMode?secCam:BP.on?BP.cam:camera);return;}
   const scr=seatScreen();if(!scr){renderer.render(scene,camera);return;}
   // sitting pose
@@ -4107,6 +4108,87 @@ function seatRender(dt){updateLockAndFlash();const want=!!(me&&alive&&(termOpen|
   scr.material.map=camMode?SEAT.rt.texture:termT.t;scr.material.color.setHex(camMode?0xc8ffd0:0xffffff);scr.material.needsUpdate=true;
   if(camMode){scr.visible=false;secCam.aspect=4/3;secCam.updateProjectionMatrix();renderer.setRenderTarget(SEAT.rt);renderer.render(scene,secCam);renderer.setRenderTarget(null);scr.visible=true;}
   renderer.render(scene,camera);}
+
+// ================================================================ MOBILE / TOUCH SUPPORT
+// left thumb: joystick (walks, or pans the Blueprint view) · right thumb: drag to look, tap to use, hold to keep using
+// buttons for everything that was a key. Mouse + keyboard players see none of this.
+const TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+if(TOUCH){document.body.classList.add('touch');renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));}
+const TOUCH_UI={joy:null,look:null};
+const fireKey=(code,type='keydown')=>dispatchEvent(new KeyboardEvent(type,{code,key:code,bubbles:true}));
+const tapKey=code=>{fireKey(code,'keydown');setTimeout(()=>fireKey(code,'keyup'),60);};
+{const st=document.createElement('style');st.textContent=`
+  #tc{position:fixed;inset:0;z-index:16;pointer-events:none;display:none}body.touch #tc{display:block}#tc.off{display:none!important}
+  #joy{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.35);display:none}
+  #joyK{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.45);box-shadow:0 2px 8px #0008}
+  #joyHint{position:absolute;left:26px;bottom:26px;width:110px;height:110px;border-radius:50%;border:2px dashed rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font:bold 10px Arial;color:rgba(255,255,255,.45);text-align:center}
+  #tbtns{position:absolute;right:14px;bottom:16px;display:grid;grid-template-columns:repeat(3,58px);gap:9px;pointer-events:auto;direction:rtl}
+  #tbtns button,#ttop button{width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(20,20,28,.55);color:#fff;font:bold 13px Arial;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent;direction:ltr}
+  #tbtns button.big{width:70px;height:70px;font-size:15px;background:rgba(198,40,40,.7)}#tbtns button.on{background:rgba(63,191,90,.75)}#tbtns button:active,#ttop button:active{transform:scale(.92);background:rgba(255,255,255,.35)}
+  #ttop{position:absolute;right:12px;top:88px;display:flex;flex-direction:row;gap:8px;pointer-events:auto}#ttop button{width:46px;height:46px;font-size:16px}
+  body.touch #hint,body.touch #mgbar{display:none!important}
+  #mgTouch{display:none;position:fixed;left:0;right:0;bottom:10px;justify-content:space-between;padding:0 14px;pointer-events:auto;z-index:27}body.touch #mg:not(.hidden) #mgTouch{display:flex}
+  #mgTouch div{display:flex;gap:10px}#mgTouch button{width:76px;height:64px;border-radius:12px;border:2px solid #7a3cff;background:rgba(20,6,40,.75);color:#e8d8ff;font:bold 14px 'PS2P',monospace;touch-action:none}
+  #rotHint{position:fixed;inset:0;z-index:60;background:#120624;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:12px 'PS2P',monospace;text-align:center;padding:20px}
+  @media (orientation:portrait){body.touch #rotHint.need{display:flex}}
+  @media (max-width:760px),(max-height:480px){.box{font-size:11px!important;padding:4px 7px!important}#money{font-size:14px!important}#objective{max-width:46vw!important;font-size:11px!important}
+    #tCard{width:min(92vw,390px)!important;padding:10px 14px!important;max-height:62vh;overflow:auto}#tCard .keys{display:none}#tWrap{gap:8px}#n2{font-size:10px!important;gap:8px!important;padding:5px 8px!important}#n2 .bar{width:52px!important}
+    #term .win{max-width:96vw}#bp .bpPanel,#bpSide{max-height:70vh;overflow:auto}}`;document.head.appendChild(st);
+  const tc=document.createElement('div');tc.id='tc';tc.className='off';tc.innerHTML=`<div id="joyHint">MOVE<br>(drag)</div><div id="joy"><div id="joyK"></div></div>
+    <div id="tbtns"><button class="big" data-k="use">USE</button><button data-k="KeyE">E</button><button data-k="Space">JUMP</button>
+      <button data-k="KeyG">THROW</button><button data-k="run">RUN</button><button data-k="KeyQ" class="q">DOOR</button>
+      <button data-k="KeyT" class="t">🔦</button><button data-k="KeyR" class="r">⟳</button></div>
+    <div id="ttop"><button data-k="Escape">☰</button><button data-k="zin">＋</button><button data-k="zout">－</button><button data-k="KeyM">♪</button></div>`;document.body.appendChild(tc);
+  const mgt=document.createElement('div');mgt.id='mgTouch';mgt.innerHTML='<div><button data-m="ArrowLeft">◀</button><button data-m="ArrowRight">▶</button></div><div><button data-m="ArrowDown">BRAKE</button><button data-m="ArrowUp">BOOST</button></div>';$('mg').appendChild(mgt);
+  for(const b of mgt.querySelectorAll('button')){const c=b.dataset.m;b.addEventListener('touchstart',e=>{e.preventDefault();MGK[c]=true;if(!MG.playing&&MG.over)startMGRun();},{passive:false});b.addEventListener('touchend',e=>{e.preventDefault();MGK[c]=false;},{passive:false});}
+  const rh=document.createElement('div');rh.id='rotHint';rh.innerHTML='<div style="font-size:40px">📱↻</div><div>TURN YOUR PHONE SIDEWAYS</div><div style="color:#c9a8ff;font-size:9px">the Pizzaplex is a landscape kind of place</div>';document.body.appendChild(rh);
+  // buttons
+  let runOn=false;
+  for(const b of tc.querySelectorAll('#tbtns button,#ttop button')){const k=b.dataset.k;
+    b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();
+      if(k==='use'){touchUse(innerWidth/2,innerHeight/2,true);return;}
+      if(k==='run'){runOn=!runOn;keys.ShiftLeft=runOn;b.classList.toggle('on',runOn);return;}
+      if(k==='zin'||k==='zout'){dispatchEvent(new WheelEvent('wheel',{deltaY:k==='zin'?-100:100}));return;}
+      if(k==='Space'){fireKey('Space');return;}
+      tapKey(k);},{passive:false});
+    b.addEventListener('touchend',e=>{e.preventDefault();if(k==='Space')fireKey('Space','keyup');if(k==='use')releaseUse();},{passive:false});}
+  TOUCH_UI.runReset=()=>{runOn=false;keys.ShiftLeft=false;tc.querySelector('[data-k="run"]').classList.remove('on');};}
+function setMouseAt(x,y){mouse.px=x;mouse.py=y;mouse.x=x/innerWidth*2-1;mouse.y=-(y/innerHeight)*2+1;}
+let useHeld=false;
+function touchUse(x,y,center){if(!G.active||uiBusy())return;const fp=G.dist<.35;setMouseAt(fp||center?innerWidth/2:x,fp||center?innerHeight/2:y);aim=findAim();useHeld=true;primary();}
+function releaseUse(){if(!useHeld)return;useHeld=false;dispatchEvent(new MouseEvent('mouseup',{button:0,bubbles:true}));}
+function joySet(dx,dy){const m=Math.hypot(dx,dy),n=Math.min(1,m/56),ax=m?dx/m:0,ay=m?dy/m:0;const k=$('joyK');k.style.transform=`translate(${ax*n*42}px,${ay*n*42}px)`;
+  keys.KeyW=ay*n<-.3;keys.KeyS=ay*n>.3;keys.KeyA=ax*n<-.3;keys.KeyD=ax*n>.3;if(n>.97&&!BP.on)keys.ShiftLeft=true;else if(TOUCH_UI.joyRun)keys.ShiftLeft=false;TOUCH_UI.joyRun=n>.97;}
+function joyEnd(){TOUCH_UI.joy=null;$('joy').style.display='none';keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=false;if(TOUCH_UI.joyRun){keys.ShiftLeft=false;TOUCH_UI.joyRun=false;}}
+canvas.addEventListener('touchstart',e=>{if(!TOUCH)return;e.preventDefault();
+  for(const t of e.changedTouches){const x=t.clientX,y=t.clientY;
+    if(!TOUCH_UI.joy&&x<innerWidth*.42&&y>innerHeight*.35&&(G.active||BP.on)&&(!uiBusy()||BP.on)){TOUCH_UI.joy={id:t.identifier,ox:x,oy:y};const j=$('joy');j.style.display='block';j.style.left=x+'px';j.style.top=y+'px';joySet(0,0);continue;}
+    if(!TOUCH_UI.look)TOUCH_UI.look={id:t.identifier,sx:x,sy:y,lx:x,ly:y,t:performance.now(),moved:false,pressed:false};}},{passive:false});
+canvas.addEventListener('touchmove',e=>{if(!TOUCH)return;e.preventDefault();
+  for(const t of e.changedTouches){const J=TOUCH_UI.joy,L=TOUCH_UI.look;
+    if(J&&t.identifier===J.id){joySet(t.clientX-J.ox,t.clientY-J.oy);continue;}
+    if(L&&t.identifier===L.id){const dx=t.clientX-L.lx,dy=t.clientY-L.ly;L.lx=t.clientX;L.ly=t.clientY;if(Math.hypot(t.clientX-L.sx,t.clientY-L.sy)>12)L.moved=true;
+      if(BP.on){if(L.moved){BP.cx-=dx*BP.h*.0022;BP.cz-=dy*BP.h*.0022;}continue;}
+      if(L.moved&&!L.pressed&&G.active){G.yaw-=dx*.0075;G.pitch=clamp(G.pitch-dy*.0075,-1.2,.9);}}}},{passive:false});
+function touchEnd(e){if(!TOUCH)return;e.preventDefault();
+  for(const t of e.changedTouches){const J=TOUCH_UI.joy,L=TOUCH_UI.look;if(J&&t.identifier===J.id){joyEnd();continue;}
+    if(L&&t.identifier===L.id){TOUCH_UI.look=null;if(L.pressed){releaseUse();continue;}if(L.moved)continue;
+      const x=t.clientX,y=t.clientY;
+      if(BP.on){document.dispatchEvent(new MouseEvent('mousemove',{clientX:x,clientY:y,bubbles:true}));setTimeout(()=>{canvas.dispatchEvent(new MouseEvent('mousedown',{clientX:x,clientY:y,button:0,bubbles:true}));dispatchEvent(new MouseEvent('mouseup',{clientX:x,clientY:y,button:0,bubbles:true}));},30);continue;}
+      if(SEAT.on){if(camMode&&inSeatRect(x,y)){setMouseAt(x,y);shockAt();}continue;}
+      touchUse(x,y,false);setTimeout(releaseUse,80);}}}
+canvas.addEventListener('touchend',touchEnd,{passive:false});canvas.addEventListener('touchcancel',touchEnd,{passive:false});
+// a finger held still on the world = keep using (extinguisher spray, etc.)
+setInterval(()=>{const L=TOUCH_UI.look;if(L&&!L.moved&&!L.pressed&&!BP.on&&!SEAT.on&&G.active&&!uiBusy()&&performance.now()-L.t>300){const fp=G.dist<.35;setMouseAt(fp?innerWidth/2:L.lx,fp?innerHeight/2:L.ly);const a=findAim();if(a||tool||held){L.pressed=true;touchUse(L.lx,L.ly,false);}}},60);
+if(TOUCH){const d=$('dlg');d.style.pointerEvents='auto';d.addEventListener('touchstart',e=>{e.preventDefault();dlgNext();},{passive:false});}
+function updateTouchUI(){if(!TOUCH)return;const tc=$('tc');const playing=!!(me&&G.active);tc.classList.toggle('off',!playing&&!BP.on);
+  const seated=SEAT.on,busy=uiBusy()&&!BP.on;$('joyHint').style.display=(busy||seated)?'none':'';if((busy||seated)&&TOUCH_UI.joy)joyEnd();
+  const show=(sel,on)=>{const b=tc.querySelector(sel);if(b)b.style.display=on?'':'none';};
+  for(const k of ['use','Space','KeyG','run'])show(`[data-k="${k}"]`,!busy&&!seated&&!BP.on);
+  show('[data-k="KeyE"]',!BP.on);show('.q',ACT.two&&(playerInOffice()||camMode));show('.t',clk.night&&!seated&&!BP.on);show('.r',BP.on);
+  show('[data-k="KeyM"]',!BP.on);$('rotHint').classList.toggle('need',!!me);const sh=$('seatHint');if(sh&&sh.dataset.t!=='1'){sh.dataset.t='1';sh.textContent='drag: look around · ＋/－: lean in/out · E: stand up';}}
+// start in fullscreen landscape on phones
+$('playBtn').addEventListener('click',()=>{if(!TOUCH)return;try{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen||(()=>{})).call(d);screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});}catch(e){}});
 
 // ---------------------------------------------------------------- title screen: letters fly in from every side, a chunky 3D face, title song
 {const dirs=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[1,-1],[-1,1]];let i=0;

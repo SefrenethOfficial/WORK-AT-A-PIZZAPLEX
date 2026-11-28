@@ -3910,7 +3910,7 @@ const SE={on:false,t0:0,src:null,g:null,cb:null,done:false,raf:0};
   #seScan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 2px,transparent 2px 4px);pointer-events:none}
   #seClock{position:relative;display:flex;align-items:flex-end;font-size:clamp(46px,11vw,124px);text-shadow:0 0 22px rgba(255,255,255,.35),5px 5px 0 #3a137a;opacity:0;transition:opacity .4s}
   #seClock.show{opacity:1}#seClock .slot{display:inline-block;height:1.2em;overflow:hidden;width:1em;text-align:center}
-  #seClock .roll{display:flex;flex-direction:column;transition:transform 1.1s cubic-bezier(.7,-.35,.35,1.35)}#seClock .roll span{height:1.2em;line-height:1.2em}#seClock .slot.go .roll{transform:translateY(-1.2em)}
+  #seClock .roll{display:flex;flex-direction:column;transition:transform 4.6s cubic-bezier(.55,-.12,.3,1.08)}#seClock .roll span{height:1.2em;line-height:1.2em}#seClock .slot.go .roll{transform:translateY(-1.2em)}
   #seClock .ap{margin-left:.35em;font-size:.55em;line-height:1.2em;padding-bottom:.15em}
   #seSub{position:relative;margin-top:34px;font-size:clamp(13px,2.3vw,24px);letter-spacing:3px;color:#ffd21f;text-shadow:3px 3px 0 #3a137a;opacity:0;transform:scale(1.6);transition:opacity .5s,transform .5s cubic-bezier(.2,1.6,.4,1)}
   #seSub.show{opacity:1;transform:none}#seNext{position:relative;margin-top:16px;font-size:clamp(10px,1.5vw,15px);color:#c9a8ff;opacity:0;transition:opacity .8s}#seNext.show{opacity:1}
@@ -3930,18 +3930,18 @@ function shiftEndAnim(wasNight,after){const nextDay=wasNight?clk.day:clk.day+1;O
   $('seSub').textContent=wasNight?'NIGHT '+clk.day+' COMPLETE':'SHIFT COMPLETE';$('seNext').textContent=(wasNight?'DAY ':'NIGHT ')+nextDay;cancelAnimationFrame(SE.raf);seNoise();
   noise(.8,2400,.5,.35);
   const at=(ms,fn)=>setTimeout(()=>{if(SE.on&&!SE.done)fn();},ms);
-  at(600,()=>{$('seClock').classList.add('show');tone(60,40,.3,'sine',.08);});
-  at(900,()=>{const a=AC;if(a&&sfxBuf.sixam){SE.src=a.createBufferSource();SE.src.buffer=sfxBuf.sixam;SE.g=a.createGain();SE.g.gain.value=.75;SE.src.connect(SE.g).connect(a.destination);SE.src.start();}});
-  at(1300,()=>{$('seClock').querySelector('.slot').classList.add('go');});
-  at(2600,()=>{$('seSub').classList.add('show');for(let i=0;i<26;i++){const s=document.createElement('img');s.src=seSliceURL;s.className='seSlice';s.style.left=rand(2,96)+'vw';s.style.animationDuration=rand(3.5,7)+'s';s.style.animationDelay=rand(0,3)+'s';s.style.setProperty('--r',rand(-540,540)+'deg');o.appendChild(s);}});
+  at(500,()=>{$('seClock').classList.add('show');tone(60,40,.3,'sine',.08);});
+  at(600,()=>{const a=AC;if(a&&sfxBuf.sixam){SE.src=a.createBufferSource();SE.src.buffer=sfxBuf.sixam;SE.g=a.createGain();SE.g.gain.value=.75;SE.src.connect(SE.g).connect(a.destination);SE.src.start();}});
+  at(1100,()=>{$('seClock').querySelector('.slot').classList.add('go');});
+  at(5900,()=>{$('seSub').classList.add('show');for(let i=0;i<26;i++){const s=document.createElement('img');s.src=seSliceURL;s.className='seSlice';s.style.left=rand(2,96)+'vw';s.style.animationDuration=rand(3.5,7)+'s';s.style.animationDelay=rand(0,3)+'s';s.style.setProperty('--r',rand(-540,540)+'deg');o.appendChild(s);}});
   at(3000,()=>$('seSkip').classList.add('show'));
-  at(4200,()=>$('seNext').classList.add('show'));
-  at(5200,()=>$('seBills').classList.add('show'));
-  at(10300,()=>seFinish());
+  at(7300,()=>$('seNext').classList.add('show'));
+  at(8400,()=>$('seBills').classList.add('show'));
+  at(Math.round(600+(sfxBuf.sixam?sfxBuf.sixam.duration:11)*1000+150),()=>seFinish(true));
   setTimeout(after,2400);}
 function seBills(bill){$('seBills').innerHTML='BILLS<br>'+bill.map(b=>b.toUpperCase()).join('<br>');}
 function seSkip(){if(!SE.on||SE.done)return;if(performance.now()-SE.t0<3000)return;if(SE.g&&AC)SE.g.gain.setTargetAtTime(0,AC.currentTime,.12);seFinish();}
-function seFinish(){if(SE.done)return;SE.done=true;$('se').classList.remove('on');setTimeout(()=>{SE.on=false;cancelAnimationFrame(SE.raf);try{SE.src&&SE.src.stop(AC.currentTime+.4);}catch(e){}SE.src=null;const cb=SE.cb;SE.cb=null;if(cb)cb();},650);}
+function seFinish(natural){if(SE.done)return;SE.done=true;$('se').classList.remove('on');setTimeout(()=>{SE.on=false;cancelAnimationFrame(SE.raf);try{if(!natural&&SE.src)SE.src.stop(AC.currentTime+.4);}catch(e){}SE.src=null;const cb=SE.cb;SE.cb=null;if(cb)cb();},650);}
 function seWhenDone(fn){if(!SE.on)fn();else SE.cb=fn;}
 
 // ================================================================ PC MINIGAME: 240 BITS PER MILE

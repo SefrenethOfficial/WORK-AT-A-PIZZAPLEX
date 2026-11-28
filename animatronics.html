@@ -34,7 +34,7 @@
 </script>
 </head>
 <body>
-<div id="title"><h1>PIZZAPLEX ANIMATRONICS</h1><p>Starter lineup · concept models v3 (mechanical)</p></div>
+<div id="title"><h1>PIZZAPLEX ANIMATRONICS</h1><p>Starter lineup · concept models v3 (mechanical) · + Tom &amp; Mayor redesigns</p></div>
 <div id="toggles">
   <button id="night">🌙 Night mode</button>
   <button id="spin">↻ Auto-rotate</button>
@@ -700,25 +700,258 @@ function makeMan() {
   return { g, P };
 }
 
+
+// =====================================================================
+// REDESIGN A. ENTREPRENEUR TOM, "THE SALESMAN"
+// skinny door-to-door cat, bad checked suit, clipboard, frozen grin, one camera-lens eye that zooms
+// =====================================================================
+function makeTomSalesman() {
+  const g = new THREE.Group(), P = {};
+  const fur = M(0x9a8f86, { r: 0.85 }), furW = M(0xefe8dc, { r: 0.85 }), pink = M(0xe89aa8, { r: 0.6 });
+  const check = tex(256, 256, (c, w, h) => { c.fillStyle = '#9b7a3c'; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(70,40,20,.55)'; for (let x = 0; x < w; x += 32) { c.fillRect(x, 0, 12, h); c.fillRect(0, x, w, 12); }
+    c.fillStyle = 'rgba(210,60,40,.6)'; for (let x = 20; x < w; x += 32) { c.fillRect(x, 0, 2, h); c.fillRect(0, x, w, 2); } }, [3, 3]);
+  const suit = M(0xffffff, { map: check, r: 0.75 }), shoe = M(0x2a1c12, { r: 0.35, m: 0.1 }), tie = M(0x1d6b4a, { r: 0.5 });
+  // legs: thin, with exposed knees
+  P.legs = [];
+  for (const s of [-1, 1]) {
+    const hip = pivot(g, 0.12 * s, 0.86, 0); joint(hip, 0, 0, 0, 0.055);
+    add(hip, C(0.07, 0.06, 0.4, 12), suit, 0, -0.22, 0);
+    const knee = pivot(hip, 0, -0.44, 0); joint(knee, 0, 0, 0, 0.05);
+    add(knee, C(0.022, 0.022, 0.34, 8), steel, 0, -0.18, 0);
+    piston(knee, [0.04 * s, -0.02, -0.03], [0.04 * s, -0.3, -0.02], 0.01);
+    add(knee, B(0.13, 0.07, 0.3), shoe, 0, -0.39, 0.06);
+    add(knee, C(0.055, 0.06, 0.06, 12), suit, 0, -0.02, 0);
+    P.legs.push(hip);
+  }
+  P.body = pivot(g, 0, 0.86, 0);
+  add(P.body, new THREE.CapsuleGeometry(0.2, 0.5, 8, 18), suit, 0, 0.36, 0, 0, 0, 0, 1, 1, 0.75);
+  seam(P.body, 0, 0.02, 0, 0.19, Math.PI / 2);
+  // shirt front, skinny tie, name badge
+  add(P.body, B(0.13, 0.42, 0.02), M(0xf2efe6, { r: 0.6 }), 0, 0.5, 0.15);
+  add(P.body, B(0.04, 0.36, 0.02), tie, 0, 0.47, 0.165);
+  add(P.body, new THREE.ConeGeometry(0.035, 0.06, 4), tie, 0, 0.27, 0.165, Math.PI);
+  add(P.body, new THREE.PlaneGeometry(0.12, 0.07), M(0xffffff, { map: label('HELLO! TOM', { w: 256, h: 150, bg: '#f4f1ea', fg: '#c0392b', font: 'bold 54px Trebuchet MS', border: '#c0392b' }), r: 0.6 }), -0.11, 0.62, 0.16, 0, -0.25, 0);
+  for (const y of [0.42, 0.3]) add(P.body, S(0.016, 8, 6), brass, 0.07, y, 0.16);
+  // chest speaker for the recorded pitch + back access panel
+  grille(P.body, 0, 0.42, -0.16, 0.06, Math.PI);
+  add(P.body, B(0.22, 0.3, 0.05), darkMetal, 0, 0.45, -0.14);
+  wires(P.body, [0.05, 0.3, -0.17], [0.03, 0.62, -0.16]);
+  // arms: long and bony
+  P.arms = [];
+  for (const s of [-1, 1]) {
+    const sh = pivot(P.body, 0.25 * s, 0.68, 0); joint(sh, 0, 0, 0, 0.055);
+    add(sh, C(0.055, 0.05, 0.32, 12), suit, 0, -0.18, 0);
+    const el = pivot(sh, 0, -0.36, 0); joint(el, 0, 0, 0, 0.045);
+    add(el, C(0.018, 0.018, 0.3, 8), steel, 0, -0.16, 0);
+    piston(el, [0.03, 0, 0.02], [0.03, -0.26, 0.02], 0.009);
+    const hand = pivot(el, 0, -0.34, 0);
+    add(hand, S(0.06, 12, 10), furW, 0, 0, 0, 0, 0, 0, 1, 0.8, 1);
+    for (let i = -1; i <= 1; i++) add(hand, C(0.012, 0.012, 0.06, 6), furW, i * 0.025, -0.05, 0.02);
+    P.arms.push({ sh, el, hand });
+  }
+  // the clipboard (left) and a clicky pen (right)
+  const cb = pivot(P.arms[0].hand, 0.02, -0.08, 0.1); cb.rotation.set(-1.2, 0, 0);
+  add(cb, B(0.24, 0.32, 0.015), M(0x8a5a2b, { r: 0.7 }), 0, 0, 0);
+  add(cb, B(0.2, 0.26, 0.004), M(0xf4f1ea), 0, -0.01, 0.01);
+  for (let i = 0; i < 5; i++) add(cb, B(0.14, 0.008, 0.002), black, -0.01, 0.07 - i * 0.04, 0.013);
+  add(cb, B(0.08, 0.03, 0.02), steel, 0, 0.16, 0.01);
+  const pen = add(P.arms[1].hand, C(0.008, 0.008, 0.14, 6), M(0x1d4fb8), 0, -0.06, 0.05, 0.6, 0, 0);
+  P.pen = pen;
+  // neck: ribbed, a little too long
+  ribbed(P.body, 0, 0.88, 0, 0.065, 0.16, 4);
+  P.head = pivot(P.body, 0, 0.96, 0);
+  // head: narrow cat skull, ears, frozen grin
+  add(P.head, S(0.22, 26, 20), fur, 0, 0.2, 0, 0, 0, 0, 1, 1.05, 0.95);
+  add(P.head, S(0.13, 18, 14), furW, 0, 0.12, 0.13, 0, 0, 0, 1.25, 0.8, 0.7);
+  seam(P.head, 0, 0.2, 0, 0.215, 0, Math.PI / 2);
+  for (const s of [-1, 1]) {
+    const ear = pivot(P.head, 0.13 * s, 0.38, -0.02); ear.rotation.z = -0.3 * s;
+    add(ear, new THREE.ConeGeometry(0.07, 0.17, 4), fur, 0, 0.06, 0);
+    add(ear, new THREE.ConeGeometry(0.04, 0.11, 4), pink, 0, 0.05, 0.022);
+    joint(ear, 0, -0.01, 0, 0.022);
+  }
+  // slicked-back hair with a little cowlick
+  add(P.head, S(0.18, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2.4), M(0x2a1c12, { r: 0.25, m: 0.2 }), 0, 0.27, -0.03, -0.25);
+  add(P.head, new THREE.TorusGeometry(0.04, 0.012, 6, 12, Math.PI * 1.5), M(0x2a1c12, { r: 0.25 }), 0.02, 0.43, 0.05, 0, 0, 0.4);
+  // left: a normal eye. right: a camera lens that zooms in and out
+  const lidMat = M(0x9a8f86, { r: 0.8 });
+  const eL = eye(P.head, -0.085, 0.24, 0.16, 0.06, 0x2fa84a, lidMat);
+  const lensG = pivot(P.head, 0.085, 0.24, 0.17);
+  add(lensG, C(0.065, 0.065, 0.04, 20), darkMetal, 0, 0, 0, Math.PI / 2);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; bolt(lensG, Math.cos(a) * 0.06, Math.sin(a) * 0.06, 0.022, 0.008); }
+  const barrel = pivot(lensG, 0, 0, 0.02);
+  add(barrel, C(0.045, 0.05, 0.09, 18), M(0x1a1a1a, { r: 0.3, m: 0.6 }), 0, 0, 0.045, Math.PI / 2);
+  add(barrel, new THREE.TorusGeometry(0.046, 0.006, 6, 18), steel, 0, 0, 0.09);
+  const glass = M(0x3b1a5a, { r: 0.05, m: 0.4, e: 0xd02040, ei: 0.12 }); glowMats.push(glass);
+  add(barrel, C(0.036, 0.036, 0.01, 18), glass, 0, 0, 0.092, Math.PI / 2);
+  add(barrel, S(0.008, 6, 6), M(0xffffff, { e: 0xffffff, ei: 0.8 }), 0.012, 0.012, 0.098);
+  const tally = M(0xff2020, { e: 0xff2020, ei: 0.3 }); glowMats.push(tally);
+  add(lensG, S(0.01, 8, 6), tally, 0.055, 0.05, 0.02);
+  P.lens = barrel;
+  // the camera eye still needs a lid for blinking: a metal shutter
+  const shutterLid = pivot(lensG, 0, 0, 0.0);
+  add(shutterLid, new THREE.SphereGeometry(0.068, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), darkMetal, 0, 0, 0.005, 0, 0, 0, 1, 1, 0.3);
+  shutterLid.rotation.x = -0.35;
+  P.eyes = [eL, { e: lensG, look: pivot(lensG), lid: shutterLid }];
+  // nose, whiskers, the grin
+  add(P.head, new THREE.ConeGeometry(0.025, 0.03, 3), pink, 0, 0.17, 0.25, Math.PI / 2 + 0.3, 0, Math.PI);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) add(P.head, C(0.003, 0.003, 0.2, 4), black, 0.13 * s, 0.15 + (i - 1) * 0.02, 0.2, 0, 0, Math.PI / 2 + (i - 1) * 0.12 * s);
+  const grin = pivot(P.head, 0, 0.09, 0.21);
+  add(grin, new THREE.TorusGeometry(0.1, 0.018, 8, 22, Math.PI), black, 0, 0.02, 0, Math.PI, 0, 0, 1, 0.55, 1);
+  for (let i = 0; i < 8; i++) { const a = Math.PI * (0.15 + i * 0.1); add(grin, B(0.018, 0.022, 0.01), eyeWhite, Math.cos(a) * 0.09, -Math.sin(a) * 0.045 + 0.02, 0.012); }
+  P.jaw = pivot(P.head, 0, 0.06, 0.18);
+  add(P.jaw, B(0.12, 0.025, 0.05), furW);
+  for (const s of [-1, 1]) bolt(P.jaw, 0.065 * s, 0.005, 0.02, 0.01);
+  // tail: a coiled spring with a fur tip
+  const tail = pivot(P.body, 0, 0.05, -0.15); tail.rotation.x = -0.9;
+  for (let i = 0; i < 8; i++) add(tail, new THREE.TorusGeometry(0.035, 0.008, 6, 12), steel, 0, i * 0.035, 0, Math.PI / 2);
+  add(tail, S(0.045, 10, 8), fur, 0, 0.3, 0, 0, 0, 0, 1, 1.6, 1);
+  P.tail = tail;
+  P.anim = (t, k) => {
+    // the pitch: lean in, nod, tap the clipboard, wave the pen
+    const lean = (Math.sin(t * 0.7) * 0.5 + 0.5);
+    P.body.rotation.x = 0.12 + lean * 0.16 * k;
+    P.head.rotation.x = -0.1 + Math.sin(t * 3.2) * 0.08 * k - lean * 0.12 * k;
+    P.head.rotation.z = Math.sin(t * 0.9) * 0.12 * k;
+    P.arms[0].sh.rotation.x = -0.9; P.arms[0].el.rotation.x = -0.9 + Math.sin(t * 5) * 0.05 * k;
+    P.arms[1].sh.rotation.x = (-0.5 - lean * 0.6) * k - 0.1; P.arms[1].sh.rotation.z = 0.15;
+    P.arms[1].el.rotation.x = -1.2 + Math.sin(t * 6) * 0.35 * k;
+    P.lens.position.z = 0.02 + (Math.sin(t * 1.3) * 0.5 + 0.5) * 0.06 * (0.3 + k);
+    P.lens.rotation.z = t * 0.6;
+    P.jaw.position.y = 0.06 - Math.max(0, Math.sin(t * 9)) * 0.025 * k;
+    P.tail.rotation.z = Math.sin(t * 2.2) * 0.4 * k;
+    P.legs[0].rotation.x = Math.sin(t * 1.4) * 0.08 * k; P.legs[1].rotation.x = -Math.sin(t * 1.4) * 0.08 * k;
+  };
+  return { g, P };
+}
+
+// =====================================================================
+// REDESIGN B. MARACAS MAYOR, "THE STATESMAN"
+// a giant tin wind-up toy: printed-on suit, rivets, a brass key in his back that turns while the music box is wound
+// =====================================================================
+function makeMayorStatesman() {
+  const g = new THREE.Group(), P = {};
+  // lithographed tin: the suit is PRINTED on the metal
+  const litho = tex(512, 512, (c, w, h) => {
+    c.fillStyle = '#1f3a6b'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#e9e1cf'; c.beginPath(); c.moveTo(w * 0.38, 0); c.lineTo(w * 0.62, 0); c.lineTo(w * 0.5, h * 0.5); c.fill();
+    c.fillStyle = '#c1121f'; c.beginPath(); c.moveTo(w * 0.47, h * 0.05); c.lineTo(w * 0.53, h * 0.05); c.lineTo(w * 0.55, h * 0.4); c.lineTo(w * 0.5, h * 0.46); c.lineTo(w * 0.45, h * 0.4); c.fill();
+    c.strokeStyle = '#13264a'; c.lineWidth = 6; c.beginPath(); c.moveTo(w * 0.36, 0); c.lineTo(w * 0.5, h * 0.55); c.lineTo(w * 0.64, 0); c.stroke();
+    c.fillStyle = '#e0b23a'; for (const y of [0.6, 0.72, 0.84]) { c.beginPath(); c.arc(w * 0.5, h * y, 10, 0, 7); c.fill(); }
+    c.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 40; i++) c.fillRect(Math.random() * w, Math.random() * h, 30, 2);
+    c.fillStyle = 'rgba(120,60,20,.35)'; for (let i = 0; i < 14; i++) { c.beginPath(); c.arc(Math.random() * w, Math.random() * h, 4 + Math.random() * 10, 0, 7); c.fill(); }
+  });
+  litho.wrapS = THREE.RepeatWrapping; litho.offset.x = 0.5;
+  const tin = M(0xffffff, { map: litho, r: 0.35, m: 0.55 }), tinRed = M(0xb3261e, { r: 0.35, m: 0.55 }), tinCream = M(0xe9e1cf, { r: 0.35, m: 0.5 });
+  const tinBlack = M(0x1a1a1e, { r: 0.3, m: 0.6 }), gold = M(0xe0b23a, { r: 0.25, m: 0.9 });
+  const rivetRing = (parent, y, r, n = 14) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; add(parent, S(0.012, 6, 4), steel, Math.cos(a) * r, y, Math.sin(a) * r); } };
+  // feet: chunky tin blocks on hidden wheels, like a toy
+  P.legs = [];
+  for (const s of [-1, 1]) {
+    const hip = pivot(g, 0.13 * s, 0.62, 0);
+    add(hip, C(0.08, 0.08, 0.36, 14), tinBlack, 0, -0.2, 0);
+    rivetRing(hip, -0.05, 0.081, 8);
+    add(hip, B(0.2, 0.12, 0.32), tinRed, 0, -0.44, 0.05);
+    for (const z of [-0.07, 0.15]) add(hip, C(0.035, 0.035, 0.22, 10), darkMetal, 0, -0.5, z, 0, 0, Math.PI / 2);
+    P.legs.push(hip);
+  }
+  // body: a riveted tin drum
+  P.body = pivot(g, 0, 0.62, 0);
+  add(P.body, C(0.34, 0.36, 0.7, 28), tin, 0, 0.35, 0);
+  for (const y of [0.02, 0.69]) { add(P.body, new THREE.TorusGeometry(0.35, 0.02, 6, 28), gold, 0, y, 0, Math.PI / 2); rivetRing(P.body, y + (y < 0.1 ? 0.04 : -0.04), 0.352); }
+  // vertical seam down the side, with rivets
+  for (let i = 0; i < 6; i++) add(P.body, S(0.012, 6, 4), steel, 0.35, 0.1 + i * 0.1, 0);
+  // the RE-ELECT sash
+  const sashG = pivot(P.body, 0, 0.4, 0); sashG.rotation.z = 0.55;
+  add(sashG, C(0.365, 0.365, 0.09, 28, true), M(0xffffff, { map: label('RE-ELECT', { w: 512, h: 64, bg: '#f2efe6', fg: '#c1121f', font: 'bold 46px Trebuchet MS', border: null }), r: 0.5, side: THREE.DoubleSide }), 0, 0, 0);
+  // THE KEY: big brass wind-up key in his back
+  P.key = pivot(P.body, 0, 0.4, -0.36);
+  add(P.key, C(0.03, 0.03, 0.2, 10), gold, 0, 0, -0.08, Math.PI / 2);
+  const bow = pivot(P.key, 0, 0, -0.2);
+  for (const s of [-1, 1]) add(bow, new THREE.TorusGeometry(0.1, 0.028, 8, 18), gold, 0.11 * s, 0, 0, 0, Math.PI / 2, 0);
+  add(bow, S(0.04, 10, 8), gold, 0, 0, 0);
+  add(P.body, C(0.06, 0.06, 0.02, 16), darkMetal, 0, 0.4, -0.35, Math.PI / 2);
+  // arms: segmented tin tubes, maracas
+  P.arms = [];
+  const marHead = tex(128, 128, (c, w, h) => { c.fillStyle = '#e63946'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffb703'; for (let y = 0; y < h; y += 32) c.fillRect(0, y, w, 14); c.fillStyle = '#2a9d8f'; for (let y = 16; y < h; y += 32) c.fillRect(0, y, w, 4); });
+  for (const s of [-1, 1]) {
+    const sh = pivot(P.body, 0.38 * s, 0.6, 0); joint(sh, 0, 0, 0, 0.065);
+    for (let i = 0; i < 3; i++) add(sh, C(0.055, 0.055, 0.09, 14), i % 2 ? tinCream : tinBlack, 0, -0.06 - i * 0.095, 0);
+    const el = pivot(sh, 0, -0.33, 0); joint(el, 0, 0, 0, 0.05);
+    for (let i = 0; i < 3; i++) add(el, C(0.048, 0.048, 0.08, 14), i % 2 ? tinBlack : tinCream, 0, -0.05 - i * 0.085, 0);
+    const hand = pivot(el, 0, -0.3, 0);
+    add(hand, S(0.06, 12, 10), M(0xf2efe6, { r: 0.4, m: 0.3 }));
+    const mar = pivot(hand, 0, -0.02, 0.06); mar.rotation.x = -1.3;
+    add(mar, C(0.016, 0.02, 0.18, 8), M(0x8a5a2b, { r: 0.6 }), 0, 0.05, 0);
+    add(mar, S(0.075, 16, 12), M(0xffffff, { map: marHead, r: 0.35, m: 0.4 }), 0, 0.18, 0, 0, 0, 0, 1, 1.2, 1);
+    P.arms.push({ sh, el, hand, mar });
+  }
+  // neck: a fat spring (toys have springs)
+  const neck = pivot(P.body, 0, 0.72, 0);
+  for (let i = 0; i < 5; i++) add(neck, new THREE.TorusGeometry(0.075, 0.016, 6, 16), steel, 0, i * 0.035, 0, Math.PI / 2);
+  P.head = pivot(P.body, 0, 0.88, 0);
+  // the tin maraca head, painted stripes, a visible seam where the two halves were crimped together
+  const stripes = tex(256, 256, (c, w, h) => { c.fillStyle = '#e8b04a'; c.fillRect(0, 0, w, h); c.fillStyle = '#c1121f'; for (let y = 10; y < h; y += 46) c.fillRect(0, y, w, 12); c.fillStyle = '#2a9d8f'; for (let y = 28; y < h; y += 46) c.fillRect(0, y, w, 5);
+    c.fillStyle = 'rgba(120,60,20,.3)'; for (let i = 0; i < 20; i++) { c.beginPath(); c.arc(Math.random() * w, Math.random() * h, 3 + Math.random() * 7, 0, 7); c.fill(); } });
+  add(P.head, S(0.3, 30, 22), M(0xffffff, { map: stripes, r: 0.3, m: 0.55 }), 0, 0.32, 0, 0, 0, 0, 1, 1.18, 1);
+  add(P.head, new THREE.TorusGeometry(0.3, 0.018, 6, 30), gold, 0, 0.32, 0, 0, Math.PI / 2, 0, 1, 1.18, 1);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; add(P.head, S(0.012, 6, 4), steel, 0, 0.32 + Math.sin(a) * 0.354, Math.cos(a) * 0.3); }
+  // misaligned painted-on eyes (real eyes behind them, the paint has worn through)
+  const lidMat = M(0xe8b04a, { r: 0.35, m: 0.5 });
+  P.eyes = [eye(P.head, -0.11, 0.43, 0.24, 0.075, 0x1d4fb8, lidMat), eye(P.head, 0.12, 0.395, 0.245, 0.085, 0x1d4fb8, lidMat)];
+  add(P.head, B(0.11, 0.022, 0.02), black, -0.11, 0.54, 0.27, 0, 0, -0.18);
+  add(P.head, B(0.11, 0.022, 0.02), black, 0.13, 0.5, 0.27, 0, 0, 0.05);
+  // painted rosy cheeks + a painted moustache, and a ventriloquist hinge jaw
+  for (const s of [-1, 1]) add(P.head, C(0.045, 0.045, 0.005, 16), M(0xe86a7a, { r: 0.5 }), 0.17 * s, 0.3, 0.255, Math.PI / 2, 0, 0, 1, 1, 0.7);
+  for (const s of [-1, 1]) add(P.head, new THREE.CapsuleGeometry(0.025, 0.1, 4, 8), M(0x2a1a10, { r: 0.4 }), 0.065 * s, 0.29, 0.285, 0, 0, Math.PI / 2 - 0.3 * s);
+  P.jaw = pivot(P.head, 0, 0.19, 0.25);
+  add(P.jaw, B(0.16, 0.06, 0.04), tinCream);
+  for (const s of [-1, 1]) { add(P.head, B(0.006, 0.09, 0.006), black, 0.08 * s, 0.2, 0.27); bolt(P.jaw, 0.085 * s, 0.01, 0.02, 0.01); }
+  // tin top hat with a key-slot on top, crooked
+  P.hat = pivot(P.head, 0, 0.66, 0); P.hat.rotation.z = -0.15;
+  add(P.hat, C(0.27, 0.27, 0.025, 26), tinBlack, 0, 0, 0);
+  add(P.hat, C(0.18, 0.19, 0.38, 24), tinBlack, 0, 0.2, 0);
+  add(P.hat, C(0.192, 0.192, 0.06, 24), tinRed, 0, 0.05, 0);
+  rivetRing(P.hat, 0.38, 0.18, 10);
+  add(P.hat, S(0.04, 10, 8), gold, 0.12, 0.12, 0.13);
+  P.anim = (t, k) => {
+    // stiff clockwork: everything moves in little ticks
+    const tick = Math.floor(t * 4) / 4;
+    P.key.rotation.z = t * 2.2 * (0.15 + k);
+    P.body.rotation.z = Math.sin(tick * 3) * 0.07 * k;
+    P.body.position.y = 0.62 + Math.abs(Math.sin(tick * 3)) * 0.02 * k;
+    P.legs[0].rotation.x = Math.sin(tick * 3) * 0.18 * k; P.legs[1].rotation.x = -Math.sin(tick * 3) * 0.18 * k;
+    const shake = Math.sign(Math.sin(t * 14));
+    P.arms[0].sh.rotation.x = (-0.5 + Math.sin(tick * 1.5) * 0.5) * k; P.arms[1].sh.rotation.x = (-0.5 - Math.sin(tick * 1.5) * 0.5) * k;
+    P.arms[0].sh.rotation.z = -0.25 * k; P.arms[1].sh.rotation.z = 0.25 * k;
+    P.arms[0].el.rotation.x = -1.4 + shake * 0.12 * k; P.arms[1].el.rotation.x = -1.4 - shake * 0.12 * k;
+    P.head.rotation.z = Math.round(Math.sin(t * 0.9) * 3) * 0.06 * k;
+    P.hat.rotation.x = Math.max(0, Math.sin(t * 0.6 - 1)) ** 8 * -0.6 * k;
+    P.jaw.position.y = 0.19 - (Math.floor(t * 6) % 2) * 0.03 * k;
+  };
+  return { g, P };
+}
+
 // ---------- the stage ----------
 const checker = tex(256, 256, (c) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { c.fillStyle = (i + j) % 2 ? '#111' : '#e9e4d8'; c.fillRect(i * 32, j * 32, 32, 32); } }, [12, 12]);
 const floor = add(scene, new THREE.PlaneGeometry(40, 40), M(0xffffff, { map: checker, r: 0.55 }), 0, 0, 4, -Math.PI / 2);
 floor.castShadow = false;
 const planks = tex(256, 64, (c, w, h) => { c.fillStyle = '#6b3f1d'; c.fillRect(0, 0, w, h); c.strokeStyle = '#4a2a12'; c.lineWidth = 3; for (let x = 0; x < w; x += 32) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } }, [8, 1]);
-add(scene, B(12, 0.6, 3.6), M(0xffffff, { map: planks, r: 0.7 }), 0, 0.3, 0);
-add(scene, B(12.1, 0.12, 0.12), M(0xe0b23a, { r: 0.3, m: 0.9 }), 0, 0.6, 1.8);
-add(scene, B(12, 0.5, 0.04), M(0x7a1b1b), 0, 0.3, 1.81);
+add(scene, B(16, 0.6, 3.6), M(0xffffff, { map: planks, r: 0.7 }), 0, 0.3, 0);
+add(scene, B(16.1, 0.12, 0.12), M(0xe0b23a, { r: 0.3, m: 0.9 }), 0, 0.6, 1.8);
+add(scene, B(16, 0.5, 0.04), M(0x7a1b1b), 0, 0.3, 1.81);
 // curtain
 const curtainM = M(0x9c1420, { r: 0.85 });
-for (let i = 0; i < 34; i++) add(scene, C(0.22, 0.22, 6.2, 10), curtainM, -6.6 + i * 0.4, 3.1, -1.9);
-add(scene, B(13.6, 0.7, 0.3), M(0x7d0f19, { r: 0.8 }), 0, 6, -1.7);
-add(scene, B(13.6, 0.08, 0.32), M(0xe0b23a, { r: 0.3, m: 0.9 }), 0, 5.62, -1.68);
+for (let i = 0; i < 44; i++) add(scene, C(0.22, 0.22, 6.2, 10), curtainM, -8.6 + i * 0.4, 3.1, -1.9);
+add(scene, B(17.6, 0.7, 0.3), M(0x7d0f19, { r: 0.8 }), 0, 6, -1.7);
+add(scene, B(17.6, 0.08, 0.32), M(0xe0b23a, { r: 0.3, m: 0.9 }), 0, 5.62, -1.68);
 const banner = add(scene, new THREE.PlaneGeometry(5.6, 0.9), M(0xffffff, { map: label('★ SHOWTIME ★', { w: 1024, h: 160, font: 'bold 110px Trebuchet MS' }), r: 0.5 }), 0, 4.9, -1.6);
 banner.castShadow = false;
 // bunting
 const flagCols = [0xe63946, 0xffb703, 0x2a9d8f, 0x8338ec, 0x1d4fb8];
-for (let i = 0; i < 28; i++) {
-  const x = -6.2 + i * 0.46, y = 4.25 - Math.sin((i / 27) * Math.PI) * 0.35;
+for (let i = 0; i < 35; i++) {
+  const x = -7.9 + i * 0.46, y = 4.25 - Math.sin((i / 34) * Math.PI) * 0.35;
   add(scene, new THREE.ConeGeometry(0.16, 0.34, 3), M(flagCols[i % 5], { r: 0.8, side: THREE.DoubleSide }), x, y, -1.4, Math.PI, 0, 0, 1, 1, 0.1);
 }
 
@@ -741,12 +974,18 @@ const ROSTER = [
   { make: makeTom, name: 'Entrepreneur Tom', price: '$1,200', tag: 'Premium · Business cat',
     desc: 'A business cat who collects business cards. Carries a briefcase, keeps his shades on his forehead and flicks his own card at customers.',
     acts: ['Card flick', 'Briefcase strut', 'Smug tail swish'] },
+  { make: makeTomSalesman, name: 'Tom: The Salesman', price: 'REDESIGN', tag: 'Redesign concept · Entrepreneur Tom',
+    desc: 'A skinny door-to-door cat in a bad checked suit, with a clipboard, a clicky pen and a grin that never moves. One eye is a camera lens that zooms in on you. His chest speaker plays the same sales pitch on a loop, and it skips.',
+    acts: ['Leans in for the pitch', 'Clipboard tap and pen wave', 'Lens zoom (red tally light at night)', 'Spring tail'] },
+  { make: makeMayorStatesman, name: 'Mayor: The Statesman', price: 'REDESIGN', tag: 'Redesign concept · Maracas Mayor',
+    desc: 'A giant tin wind-up toy. His suit is printed on the metal, he is riveted together, his painted eyes don\'t quite line up, and a big brass key turns in his back while his music box is wound. When the key stops, so does the music.',
+    acts: ['Clockwork waddle', 'Ticking maraca shake', 'Wind-up key turns (that\'s the music box)', 'Ventriloquist jaw clack'] },
   { make: makeMan, name: '???', price: '$0', tag: 'Already delivered',
     desc: "He's been with you since the first night.",
     acts: ['Stands very still', 'Holds the pepperoni', '...'] },
 ];
 const chars = ROSTER.map((r, i) => {
-  const c = r.make(); const x = -4.8 + i * 2.4;
+  const c = r.make(); const x = -6.6 + i * 2.2;
   c.g.position.set(x, 0.6, 0.2); scene.add(c.g);
   c.info = r; c.x = x; c.blink = Math.random() * 3; c.yaw = 0; c.servoT = 0;
   const sp = new THREE.SpotLight(0xfff1d0, 70, 0, 0.42, 0.55, 2);
@@ -768,7 +1007,7 @@ function showCard(i) {
   const close = `<button class="x" title="Close">✕</button>`;
   if (i < 0) {
     card.innerHTML = close + `<h2>Starter lineup</h2><div class="tag">New pizzeria · Animatronics shop</div>
-      <p>Four starter animatronics at different price points, and one you don't remember ordering. Click one to look closer, or turn on night mode to see how they behave after closing.</p>
+      <p>Four starter animatronics at different price points, two redesign concepts for Tom and the Mayor, and one you don't remember ordering. Click one to look closer, or turn on night mode to see how they behave after closing.</p>
       <ul>${ROSTER.map(r => `<li><b>${r.name}</b> · ${r.price}</li>`).join('')}</ul>`;
   } else {
     const r = ROSTER[i];

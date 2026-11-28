@@ -17,9 +17,12 @@ A three.js browser game. You're the only employee at a run-down pizzeria on Rout
   - **Day 8:** surprise visits from the **health inspector**.
   - **Day 9:** the arsonists are back, and faster.
   - **Day 10:** armed **pizza robbers** hold up the till and shoot back.
+  - **Day 11:** new animatronic models: **Tom: The Salesman** and **Mayor: The Statesman** (his wind-up key turns with the music box).
 
 ## Arcade
+Office PC → [5] ARCADE (it plays on the actual monitor, or BIGGER):
 - **240 BITS PER MILE** (office PC → [5] ARCADE): drive a purple car down a pixel highway for one song (1:20). Dodge traffic, skim past cars for CLOSE combos, grab pizza slices. Your best score is saved, and a good run pays a little cash.
+- **GOD OF TREE** by Sefreneth, built right in (also at sefrenethofficial.github.io/God-of-Tree).
 
 ## Save files
 - The game **autosaves** at the start of every shift and after the rebuild.

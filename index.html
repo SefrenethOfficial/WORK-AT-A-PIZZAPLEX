@@ -905,10 +905,11 @@ addEventListener('keydown',e=>{if(!G.active||e.repeat||BP.on)return;if(e.code===
 canvas.addEventListener('mousedown',e=>{if(BP.on){bpClick(e);return;}if(G.active&&e.button===0)primary();});
 function updateItems(dt){for(const it of items)if(it!==held&&!it.heldBy)stepItem(it,dt);updateBits(dt);updateOrders(dt);
   const u=me&&me.mesh.userData;
-  if(held&&me&&held.type==='gun'){const f=forward(),r=new V3(f.z,0,-f.x),kick=Math.max(0,gunCD.t-.3)/.12;
-    held.pos.copy(me.pos).addScaledVector(f,.66-kick*.06).addScaledVector(r,-.3);held.pos.y=me.pos.y+1.5+kick*.05;
-    held.mesh.rotation.set(-kick*.5,me.mesh.rotation.y,0,'YXZ');
-    u.rArm.rotation.x=-1.5-kick*.35;u.rArm.rotation.z=-.05;}
+  if(held&&me&&held.type==='gun'){const kick=Math.max(0,gunCD.t-.3)/.12;
+    // the revolver sits in the right hand: a socket at the end of the right forearm, grip in the palm, barrel along the arm
+    if(!updateItems.hand||updateItems.hand.parent!==u.rArm){const h=new THREE.Object3D();h.position.set(0,-.8,.02);h.rotation.x=Math.PI/2;u.rArm.add(h);updateItems.hand=h;}
+    u.rArm.rotation.x=-1.5-kick*.4;u.rArm.rotation.z=-.05;me.mesh.updateMatrixWorld(true);
+    const h=updateItems.hand;held.pos.copy(h.localToWorld(new V3(0,.07,.13)));h.getWorldQuaternion(held.mesh.quaternion);}
   else if(held&&me){const f=forward();held.pos.copy(me.pos).addScaledVector(f,.62);held.pos.y=me.pos.y+1.32+(held.type==='dough'?.05:0);held.mesh.rotation.y=me.mesh.rotation.y;
     u.lArm.rotation.x=u.rArm.rotation.x=-1.25;u.lArm.rotation.z=.12;u.rArm.rotation.z=-.12;}
   if(tool&&me){const f=forward(),r=new V3(f.z,0,-f.x);tool.anim=Math.max(0,tool.anim-dt);const tip=tool.anim>0?Math.sin(tool.anim/.6*Math.PI):0;

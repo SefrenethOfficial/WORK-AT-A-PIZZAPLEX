@@ -4061,8 +4061,9 @@ function seatScreen(){if(!SEAT.scr)scene.traverse(o=>{if(o.isMesh&&o.material&&o
   #seatHint{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:25;font:11px Consolas,monospace;color:#cfe;background:rgba(0,0,0,.55);padding:5px 10px;pointer-events:none}`;document.head.appendChild(st);
   const h=document.createElement('div');h.id='seatHint';h.className='hidden';h.textContent='left-drag: look around · wheel: lean in/out · E: stand up';document.body.appendChild(h);}
 function sit(){SEAT.on=true;SEAT.prevDist=G.distT;SEAT.prevYaw=G.yaw;SEAT.yaw0=G.yaw;SEAT.pitch0=G.pitch;SEAT.leanT=SEAT.lean=.45;me.pos.set(CHAIR.x,0,CHAIR.z);me.vel.set(0,0,0);me.facing=Math.PI/2;
-  if(!SEAT.rt){SEAT.rt=new THREE.WebGLRenderTarget(512,384);SEAT.rt.texture.colorSpace=THREE.SRGBColorSpace;}$('seatHint').classList.remove('hidden');canvas.style.filter='';}
-function stand(){SEAT.on=false;const u=me.mesh.userData;for(const k of ['head','lArm','rArm'])if(u[k])u[k].visible=true;me.pos.set(-13.55,0,-10.2);me.vel.set(0,0,0);G.distT=G.dist=SEAT.prevDist;G.yaw=SEAT.prevYaw;
+  if(!SEAT.rt){SEAT.rt=new THREE.WebGLRenderTarget(512,384);SEAT.rt.texture.colorSpace=THREE.SRGBColorSpace;}$('seatHint').classList.remove('hidden');canvas.style.filter='';
+  SEAT.key='';SEAT.far=camera.far;camera.far=34;camera.updateProjectionMatrix();SEAT.bg=scene.background;scene.background=new THREE.Color(clk.night?0x020308:0x9fd0ff);renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;}
+function stand(){SEAT.on=false;camera.far=SEAT.far||600;camera.updateProjectionMatrix();scene.background=SEAT.bg??null;renderer.shadowMap.autoUpdate=true;SEAT.key='';const u=me.mesh.userData;for(const k of ['head','lArm','rArm'])if(u[k])u[k].visible=true;me.pos.set(-13.55,0,-10.2);me.vel.set(0,0,0);G.distT=G.dist=SEAT.prevDist;G.yaw=SEAT.prevYaw;
   const s=seatScreen();if(s){s.material.map=termT.t;s.material.color.setHex(0xffffff);s.material.needsUpdate=true;}
   for(const id of ['term','cams','mg'])$(id).classList.remove('seat','off');for(const e of [$('term'),$('camNoise'),$('camScan'),$('camTop'),$('mgc')])if(e)e.style.cssText=e.id==='camNoise'?'':'';$('seatHint').classList.add('hidden');}
 addEventListener('wheel',e=>{if(SEAT.on)SEAT.leanT=clamp(SEAT.leanT-Math.sign(e.deltaY)*.12,0,1);},{passive:true});
@@ -4081,7 +4082,9 @@ function updateLockAndFlash(){const lk=document.pointerLockElement===canvas;if(l
 const inSeatRect=(x,y)=>SEAT.rect&&x>=SEAT.rect.l&&x<=SEAT.rect.r&&y>=SEAT.rect.t&&y<=SEAT.rect.b;
 function seatMouse(){const R=SEAT.rect;if(!R||!inSeatRect(mouse.px,mouse.py))return {x:9,y:9};return {x:(mouse.px-R.l)/(R.r-R.l)*2-1,y:-((mouse.py-R.t)/(R.b-R.t)*2-1)};}
 const _sc=[new V3(),new V3(),new V3(),new V3()];
-function seatRender(dt){updateLockAndFlash();const want=!!(me&&alive&&(termOpen||camMode||MG.on||GOT.on)&&!BP.on);if(want&&!SEAT.on)sit();else if(!want&&SEAT.on)stand();
+function seatWarm(){if(SEAT.warm||!me)return;SEAT.warm=1;setTimeout(()=>{try{if(!SEAT.rt){SEAT.rt=new THREE.WebGLRenderTarget(512,384);SEAT.rt.texture.colorSpace=THREE.SRGBColorSpace;}
+  seatScreen();renderer.compile(scene,camera);renderer.setRenderTarget(SEAT.rt);renderer.render(scene,secCam);renderer.setRenderTarget(null);}catch(e){}},1800);}
+function seatRender(dt){updateLockAndFlash();seatWarm();const want=!!(me&&alive&&(termOpen||camMode||MG.on||GOT.on)&&!BP.on);if(want&&!SEAT.on)sit();else if(!want&&SEAT.on)stand();
   if(!SEAT.on){renderer.render(scene,camMode?secCam:BP.on?BP.cam:camera);return;}
   const scr=seatScreen();if(!scr){renderer.render(scene,camera);return;}
   // sitting pose
@@ -4097,15 +4100,18 @@ function seatRender(dt){updateLockAndFlash();const want=!!(me&&alive&&(termOpen|
     const sx=(v.x+1)/2*innerWidth,sy=(1-v.y)/2*innerHeight;l=Math.min(l,sx);r=Math.max(r,sx);t=Math.min(t,sy);b=Math.max(b,sy);});
   ok=ok&&Math.abs(yaw)<.75&&r-l>60;SEAT.rect=ok?{l,r,t,b}:null;const fs=Math.max(7,(b-t)/21)+'px';
   const place=(e,pad=0)=>{if(!e)return;e.style.left=l+pad+'px';e.style.top=t+pad+'px';e.style.width=(r-l-2*pad)+'px';e.style.height=(b-t-2*pad)+'px';};
-  const T=$('term'),C=$('cams'),G2=$('mg');
-  T.classList.toggle('seat',termOpen);C.classList.toggle('seat',camMode);G2.classList.toggle('seat',MG.on);for(const e of [T,C,G2])e.classList.toggle('off',!ok);
-  if(termOpen&&ok){T.style.position='fixed';place(T);T.style.setProperty('--fs',fs);}
-  if(camMode&&ok){place($('camNoise'));$('camNoise').style.opacity=staticT>0?.9:.12;place($('camScan'));const ct=$('camTop');ct.style.left=l+'px';ct.style.top=t+'px';ct.style.width=(r-l)+'px';C.style.setProperty('--fs',Math.max(8,(b-t)/24)+'px');canvas.style.filter='';}
-  if(MG.on&&ok){place($('mgc'));}
-  if(GOT.on){const f=$('gotf');if(ok||GOT.big){if(!GOT.big)place(f);f.style.visibility='';}else f.style.visibility='hidden';}
+  const key=ok?[Math.round(l),Math.round(t),Math.round(r),Math.round(b),termOpen,camMode,MG.on,GOT.on,GOT.big].join(','):'off'+termOpen+camMode+MG.on+GOT.on+GOT.big;
+  if(key!==SEAT.key){SEAT.key=key;const T=$('term'),C=$('cams'),G2=$('mg');
+    T.classList.toggle('seat',termOpen);C.classList.toggle('seat',camMode);G2.classList.toggle('seat',MG.on);for(const e of [T,C,G2])e.classList.toggle('off',!ok);
+    if(termOpen&&ok){T.style.position='fixed';place(T);T.style.setProperty('--fs',fs);}
+    if(camMode&&ok){place($('camNoise'));place($('camScan'));const ct=$('camTop');ct.style.left=l+'px';ct.style.top=t+'px';ct.style.width=(r-l)+'px';C.style.setProperty('--fs',Math.max(8,(b-t)/24)+'px');}
+    if(MG.on&&ok){place($('mgc'));}
+    if(GOT.on){const f=$('gotf');if(ok||GOT.big){if(!GOT.big)place(f);f.style.visibility='';}else f.style.visibility='hidden';}}
+  if(camMode){const op=staticT>0?'.9':'.12';const n=$('camNoise');if(n.style.opacity!==op)n.style.opacity=op;if(canvas.style.filter)canvas.style.filter='';}
   // the CRT shows the live camera feed (rendered first, off-screen)
-  scr.material.map=camMode?SEAT.rt.texture:termT.t;scr.material.color.setHex(camMode?0xc8ffd0:0xffffff);scr.material.needsUpdate=true;
-  if(camMode){scr.visible=false;secCam.aspect=4/3;secCam.updateProjectionMatrix();renderer.setRenderTarget(SEAT.rt);renderer.render(scene,secCam);renderer.setRenderTarget(null);scr.visible=true;}
+  const wantMap=camMode?SEAT.rt.texture:termT.t;if(scr.material.map!==wantMap){scr.material.map=wantMap;scr.material.color.setHex(camMode?0xc8ffd0:0xffffff);scr.material.needsUpdate=true;}
+  SEAT.fr=(SEAT.fr||0)+1;if(SEAT.fr%8===0)renderer.shadowMap.needsUpdate=true;
+  if(camMode&&SEAT.fr%2===0){scr.visible=false;secCam.aspect=4/3;secCam.updateProjectionMatrix();renderer.setRenderTarget(SEAT.rt);renderer.render(scene,secCam);renderer.setRenderTarget(null);scr.visible=true;}
   renderer.render(scene,camera);}
 
 // ================================================================ FIRST PLAY: an arcade cabinet in a dark room. INSERT COIN. Click it to reach the title screen.

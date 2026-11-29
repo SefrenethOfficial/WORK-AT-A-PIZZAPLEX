@@ -886,7 +886,7 @@ function prompts(){const L=[],C='<b>Click</b> ';
   else if(held){if(held.type==='meat'&&aim&&aim.item&&aim.item.type==='pizza')L.push(C+'Put the meat on the pizza (as sausage)');else if(boxCombo())L.push(C+'Put the pizza in the box');else if(aim&&aim.station&&aim.station.kind==='trash')L.push(C+'Throw away '+held.name());else L.push(C+'Place '+held.name());L.push('<b>G</b> Throw');}
   else if(aim&&aim.gib)L.push(C+'Pick up the '+(aim.gib.cooked?'cooked ':'')+aim.gib.name);
   else if(aim&&aim.item){const it=aim.item;if(it.type==='dough'&&!(it.s.cook>=6))L.push(C+'Knead dough ('+(it.kneads||0)+'/3)','<b>E</b> Pick up');else L.push(C+'Pick up '+it.name());}
-  else if(aim&&aim.station){const k=aim.station.kind;if(k==='lock')L.push(C+(doorLocked?'Unlock the front door':'Lock the front door'));else if(k==='terminal')L.push(C+'Use the computer');else if(k==='note')L.push(C+'Read: '+aim.station.name);else if(k==='payphone')L.push(C+'Pick up the payphone');else if(k==='dough')L.push(C+'Take dough');else if(k==='boxes')L.push(C+'Take a pizza box');else if(TOPS[k])L.push(C+'Pick up the '+TOPS[k]);}
+  else if(aim&&aim.station){const k=aim.station.kind;if(k==='lock')L.push(C+(doorLocked?'Unlock the front door':'Lock the front door'));else if(k==='terminal')L.push(C+'Use the computer');else if(k==='armSwitch')L.push(C+(ARM.on?'Switch the HELPER ARM off':'Switch the HELPER ARM on'));else if(k==='note')L.push(C+'Read: '+aim.station.name);else if(k==='payphone')L.push(C+'Pick up the payphone');else if(k==='dough')L.push(C+'Take dough');else if(k==='boxes')L.push(C+'Take a pizza box');else if(TOPS[k])L.push(C+'Pick up the '+TOPS[k]);}
   return L.join('<br>');}
 function grab(it){if(held||tool||heldGib)return;it.beltSeen=false;it.vel.set(0,0,0);it.onBelt=false;held=it;wakeAll();playSfx('equip',.28,rand(1,1.15))||blip(520,.05);}
 function place(){if(!held)return;const it=held;
@@ -901,6 +901,7 @@ function dropFront(it,speed){const f=forward();it.pos.copy(me.pos).addScaledVect
   aimRay.setFromCamera(mouse,camera);const look=aimRay.ray.direction.clone();it.vel.copy(speed?look.multiplyScalar(speed).add(new V3(0,2.2,0)):new V3(f.x,0,f.z).multiplyScalar(.5));it.spin=speed?rand(-12,12):0;it.sleep=false;held=null;wakeAll();}
 function throwHeld(){if(heldNPC){releaseNPC(15);return;}if(heldGib){releaseGib(9);return;}if(!held)return;const it=held;held=null;dropFront(it,9);whoosh();}
 function primary(){
+  if(aim&&aim.station&&aim.station.kind==='armSwitch'&&!tool&&!heldGib&&!heldNPC){toggleArm();return;}
   if(heldNPC){releaseNPC(0);return;}
   if(heldGib&&aim&&aim.npc&&canServe(aim.npc)){serveGib(aim.npc);return;}
   if(heldGib){if(aim&&aim.station&&aim.station.kind==='trash')trashGib();else releaseGib(0);return;}
@@ -4048,9 +4049,71 @@ function buildNewShell(){
   // the moved balloons by the stairs foot
   NAV.dirty=true;}
 
-function applyRevamp(){if(REV.done)return;REV.done=true;ACT.revamp=true;storeOldDressing();buildNewShell();revampLook();buildRevampDecor();buildUpstairs();
+// ================================================================ REBUILD STEP 3: the new-tech kitchen + the HELPER ARM
+// Chrome cladding and LED strips on the line, a tunnel oven over the jets, and a ceiling-mounted robot arm that cooks
+// waiting orders for you (dough, kneading, toppings, onto the belt). It does NOT like other cooks.
+const ARM={built:false,on:true,st:'idle',t:0,dough:null,order:null,tops:[],victim:null,tgt:new V3(4.3,1.2,-4.6),cur:new V3(4.3,1.6,-4.6),g:null,parts:null,light:null,switchSt:null};
+function buildNewKitchen(){const B=LAYOUT.belt,chrome=M({color:0xdfe5ea,metalness:.9,roughness:.18}),led=new THREE.MeshBasicMaterial({color:0x3fe0ff}),dark=M({color:0x16181c,metalness:.6,roughness:.35});
+  // chrome cladding + LED strips along both legs of the conveyor
+  const ax0=B.cx-.45,ax1=B.ax1;for(const s of [-1,1]){box(ax1-ax0,.62,.04,chrome,(ax0+ax1)/2,.22,B.az+s*.47,{parent:NEWPZ,solid:false});box(ax1-ax0,.04,.05,led,(ax0+ax1)/2,.84,B.az+s*.49,{parent:NEWPZ,solid:false,cast:false});}
+  const bz0=B.az+.45,bz1=B.bz1;for(const s of [-1,1]){box(.04,.62,bz1-bz0,chrome,B.cx+s*.47,.22,(bz0+bz1)/2,{parent:NEWPZ,solid:false});box(.05,.04,bz1-bz0,led,B.cx+s*.49,.84,(bz0+bz1)/2,{parent:NEWPZ,solid:false,cast:false});}
+  // tunnel oven over the jets: two chrome walls, a roof with vents, a window strip, a status lamp
+  {const x0=B.ovenX0-.15,x1=B.ovenX1+.15,cx=(x0+x1)/2,L=x1-x0;for(const s of [-1,1])box(L,1.05,.08,chrome,cx,.86,B.az+s*.62,{parent:NEWPZ,solid:false});
+    box(L+.1,.1,1.36,chrome,cx,1.9,B.az,{parent:NEWPZ,solid:false});for(let k=0;k<5;k++)box(.18,.05,1.1,dark,x0+.3+k*(L-.6)/4,2.0,B.az,{parent:NEWPZ,solid:false});
+    const glow=new THREE.MeshBasicMaterial({color:0xff7a20,transparent:true,opacity:.55});for(const s of [-1,1])plane(L-.4,.28,glow,cx,1.42,B.az+s*.665,{rx:0,ry:s>0?0:Math.PI,parent:NEWPZ});
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.09,12,8),new THREE.MeshBasicMaterial({color:0x37ff6a}));lamp.position.set(x1-.15,2.1,B.az+.6);NEWPZ.add(lamp);ARM.lamp=lamp;}
+  // the HELPER ARM, hanging from the ceiling over the prep table
+  const base=new V3(4.3,H-.05,-4.45),yel=M({color:0xffc21f,roughness:.45}),g=new THREE.Group();g.position.copy(base);NEWPZ.add(g);
+  box(.9,.08,.9,dark,0,-.08,0,{parent:g,solid:false});const turret=new THREE.Group();g.add(turret);cyl(.22,.28,.4,chrome,0,-.5,0,{parent:turret,solid:false});
+  const sh=new THREE.Group();sh.position.y=-.5;turret.add(sh);const jnt=new THREE.Mesh(new THREE.SphereGeometry(.17,14,10),yel);sh.add(jnt);
+  const L1=2.0,L2=2.0;const up=new THREE.Mesh(new THREE.BoxGeometry(.2,L1,.2),chrome);up.position.y=-L1/2;sh.add(up);
+  const el=new THREE.Group();el.position.y=-L1;sh.add(el);el.add(new THREE.Mesh(new THREE.SphereGeometry(.14,12,8),yel));
+  const fo=new THREE.Mesh(new THREE.BoxGeometry(.16,L2,.16),chrome);fo.position.y=-L2/2;el.add(fo);
+  const claw=new THREE.Group();claw.position.y=-L2;el.add(claw);const eye=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),new THREE.MeshBasicMaterial({color:0x3fe0ff}));eye.position.set(0,.12,.11);claw.add(eye);
+  const fingers=[];for(const s of [-1,1]){const f=new THREE.Mesh(new THREE.BoxGeometry(.05,.28,.08),yel);f.position.set(s*.1,-.14,0);claw.add(f);fingers.push(f);}
+  ARM.g=g;ARM.parts={turret,sh,el,claw,fingers,eye,L1,L2,base};ARM.built=true;
+  // the switch on the wall by the prep table
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(.5,.6,.06),dark);plate.position.set(1.0,1.5,-6.38);NEWPZ.add(plate);
+  const sw=new THREE.Mesh(new THREE.BoxGeometry(.18,.3,.08),M({color:0x37ff6a,emissive:0x0a4010}));sw.position.set(1.0,1.5,-6.32);NEWPZ.add(sw);ARM.sw=sw;
+  const lt=tex(256,96,(c,w,h)=>{c.fillStyle='#ffc21f';c.fillRect(0,0,w,h);c.fillStyle='#16181c';c.font='bold 30px Arial';c.textAlign='center';c.fillText('HELPER ARM',w/2,40);c.font='bold 22px Arial';c.fillText('KEEP STAFF CLEAR',w/2,76);});
+  plane(.6,.22,new THREE.MeshBasicMaterial({map:lt}),1.0,1.96,-6.33,{rx:0,parent:NEWPZ});
+  const px=proxy(.5,.6,.25,1.0,1.2,-6.25);NEWPZ.attach(px);station('armSwitch','Helper arm switch',px);
+  ROLES.cook.desc='Makes pizzas (the HELPER ARM does not tolerate other cooks)';}
+function toggleArm(){ARM.on=!ARM.on;if(ARM.sw){ARM.sw.material.color.setHex(ARM.on?0x37ff6a:0xc62828);ARM.sw.material.emissive.setHex(ARM.on?0x0a4010:0x400000);}
+  playSfx('click',.7)||blip(ARM.on?900:400,.05);toast(ARM.on?'🦾 HELPER ARM: ONLINE. It will cook waiting orders for you.':'🦾 HELPER ARM: OFFLINE.');if(!ARM.on)armRelease();}
+function armRelease(){if(ARM.dough&&items.includes(ARM.dough))ARM.dough.heldBy=null;const o=orders.find(o=>o.id===ARM.order);if(o&&o.status==='WAITING')o.claimed=false;ARM.dough=null;ARM.order=null;ARM.st='idle';ARM.victim=null;}
+function armPose(dt){const P=ARM.parts;if(!P)return;ARM.cur.lerp(ARM.tgt,Math.min(1,dt*4));const S=new V3();P.sh.getWorldPosition(S);const T=ARM.cur;
+  const dx=T.x-S.x,dz=T.z-S.z,h=Math.hypot(dx,dz),v=S.y-T.y,d=Math.min(Math.hypot(h,v),P.L1+P.L2-.02);
+  P.turret.rotation.y=Math.atan2(dx,dz);const a=Math.atan2(h,v),A=Math.acos(clamp((P.L1*P.L1+d*d-P.L2*P.L2)/(2*P.L1*d),-1,1)),Bi=Math.acos(clamp((P.L1*P.L1+P.L2*P.L2-d*d)/(2*P.L1*P.L2),-1,1));
+  P.sh.rotation.x=-(a-A);P.el.rotation.x=-(Math.PI-Bi);P.claw.rotation.x=(a-A)+(Math.PI-Bi)-0;
+  const grip=ARM.st==='carry'||ARM.st==='grab'?.04:.11;for(const [i,f] of P.fingers.entries())f.position.x=(i?1:-1)*grip;}
+function updateArm(dt,t){if(!ARM.built||!ACT.revamp)return;const B=LAYOUT.belt;ARM.t+=dt;
+  if(ARM.lamp)ARM.lamp.material.color.setHex(flames.some(f=>f.f.visible)?0xff3b2a:0x37ff6a);
+  if(ARM.parts)ARM.parts.eye.material.color.setHex(!ARM.on?0x333333:ARM.st==='grab'?0xff2a2a:0x3fe0ff);
+  const idle=()=>{ARM.tgt.set(4.3+Math.sin(t*.7)*.4,1.9+Math.sin(t*1.3)*.15,-4.6);};
+  if(!ARM.on){ARM.tgt.set(4.3,2.6,-4.45);armPose(dt);return;}
+  // it doesn't like other cooks
+  if(ARM.st==='idle'||ARM.st==='duty'){const c=staffOf('cook');if(c&&!c.dead&&c.state!=='commute'&&Math.hypot(c.pos.x-4.3,c.pos.z+4.45)<4.2){armRelease();ARM.st='grab';ARM.victim=c;ARM.t=0;toast2('armgrab','🦾 The HELPER ARM has noticed '+c.name.split(' ')[0]+'...',4);}}
+  switch(ARM.st){
+    case 'grab':{const c=ARM.victim;if(!c||!npcs.includes(c)){ARM.st='idle';break;}ARM.tgt.set(c.pos.x,1.55,c.pos.z);
+      if(ARM.t>1.1&&!c.dead){killNPC(c,new V3(c.pos.x,1.4,c.pos.z),new V3(0,0,-1));scream();shakeT=Math.max(shakeT,.4);bloodSplat(c.pos.x,0,c.pos.z,1);}
+      if(ARM.t>2.4){fire(c,'🦾 The HELPER ARM "helped" '+c.name+'. You no longer have a cook.');ARM.victim=null;ARM.st='idle';ARM.t=0;}break;}
+    case 'idle':idle();if(clk.night||!G.active)break;{const o=orders.find(o=>o.status==='WAITING'&&!o.claimed);if(!o||ARM.t<.6)break;const d=spawnDough(true);if(!d)break;
+      o.claimed=true;ARM.order=o.id;ARM.dough=d;ARM.kind=o.kind;ARM.st='knead';ARM.t=0;}break;
+    case 'knead':{const d=ARM.dough;if(!d||!items.includes(d)||held===d){armRelease();break;}ARM.tgt.set(d.pos.x,d.pos.y+.35-(ARM.t%.5<.2?.25:0),d.pos.z);
+      if(ARM.t>.5){ARM.t=0;if(d.type==='dough')knead(d);else{ARM.st='top';ARM.tops=(KNEED_TOPS[ARM.kind]||['sauce','cheese']).slice();}}}break;
+    case 'top':{const d=ARM.dough;if(!d||!items.includes(d)||held===d){armRelease();break;}ARM.tgt.set(d.pos.x+Math.sin(t*9)*.15,d.pos.y+.55,d.pos.z+Math.cos(t*9)*.15);
+      if(ARM.t>.75&&!d.busy){ARM.t=0;const k=ARM.tops.shift();if(k){if(!d.s[k]){d.busy=true;sprinkle(d,k,.6,d.pos.clone().add(new V3(0,.55,0)));k==='sauce'?squirt():k==='cheese'?shake():plop();setTimeout(()=>{d.s[k]=1;d.busy=false;d.refresh();},600);}}
+        else{ARM.st='carry';ARM.t=0;d.heldBy=ARM;d.beltSeen=false;}}}break;
+    case 'carry':{const d=ARM.dough;if(!d||!items.includes(d)){armRelease();break;}const bx=clamp(d.pos.x,B.ovenX1+.6,B.ax1-.6);ARM.tgt.set(bx,BELT_Y+.5,B.az);
+      const cp=new V3();ARM.parts.claw.getWorldPosition(cp);d.pos.set(cp.x,cp.y-.32,cp.z);d.vel.set(0,0,0);
+      if(ARM.t>1.4&&ARM.cur.distanceTo(ARM.tgt)<.25){d.heldBy=null;d.pos.set(bx,BELT_Y+d.hh+.01,B.az);d.sleep=false;ARM.dough=null;ARM.order=null;ARM.st='idle';ARM.t=0;blip(700,.03);}}break;}
+  armPose(dt);}
+const KNEED_TOPS={cheese:['sauce','cheese'],pep:['sauce','cheese','pep'],sau:['sauce','cheese','sau'],pine:['sauce','cheese','pine'],supreme:['sauce','cheese','pep','sau'],white:['cheese']};
+
+function applyRevamp(){if(REV.done)return;REV.done=true;ACT.revamp=true;storeOldDressing();buildNewShell();revampLook();buildRevampDecor();buildUpstairs();buildNewKitchen();
   for(const k of ['supreme','white'])if(!ORDER_KINDS.includes(k))ORDER_KINDS.push(k);}
-function updateRevamp(dt,t){if(!REV.done)return;for(const s of REV.stars)s.rotation.y+=dt*.8;for(const b of builds)if(b.def.id==='carousel'&&b.g.userData.spin)b.g.userData.spin.rotation.y+=dt*.7;
+function updateRevamp(dt,t){if(!REV.done)return;updateArm(dt,t);for(const s of REV.stars)s.rotation.y+=dt*.8;for(const b of builds)if(b.def.id==='carousel'&&b.g.userData.spin)b.g.userData.spin.rotation.y+=dt*.7;
   for(const m of REV.neon)m.material.opacity=Math.random()<.004?.35:1;}
 // ---- the man himself
 const COOL={npc:null};
@@ -4882,7 +4945,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   updateCams(dt,t);updateBP(dt,t);updateMusic();if(INTRO.on)renderIntro(dt);else if((me||loop.title.classList.contains('hidden'))&&!(MG.on&&!(me&&alive)))seatRender(dt);}
 loop.title=$('title');
 requestAnimationFrame(loop);
-window.__ST={spawnCool:()=>spawnCool(),talkCool:()=>talkCool(),coolAnswer:y=>coolAnswer(y),get COOL(){return COOL},get REV(){return REV},get OLDPZ(){return OLDPZ},get FLASH(){return FLASH},get anims(){return stageAnims},get VENT(){return VENT},ACH,ach:id=>ach(id),INTRO,knock:(n,s)=>knockDown(n,s),carry:n=>carryNPC(n),grind:n=>grindNPC(n),insertCoin:()=>insertCoin(),SE,set doorLocked(v){doorLocked=v},GOT,openGOT:()=>openGOT(),SEAT,MG,openMG:()=>openMG(),closeMG:()=>closeMG(),spawnBandit:()=>spawnBandit(),spawnRobber:()=>spawnRobber(),get builds(){return builds},placeDef:(id,x,z,r)=>placeBuild(CATALOG.defence.find(d=>d.id===id),x,z,r||0),defOk:(id,x,z)=>placeOk(CATALOG.defence.find(d=>d.id===id),x,z,0),tileOk:(x,z)=>placeOk(CATALOG.floors[0],x,z,0),placeTile:(x,z)=>placeBuild(CATALOG.floors[1],x,z,0),N2,bombs,get powerNight(){return powerNight()},spawnBomber:()=>spawnBomber(),spawnInspector:()=>spawnInspector(),plantBomb:(x,z,f)=>plantBomb(x,z,f),setDoor:v=>setDoor(v),refuel:()=>refuel(),camZap:()=>camZap(),camLure:()=>camLure(),jumpscare:i=>jumpscare(stageAnims[i]),messCount:()=>messCount(),get arsonists(){return arsonists},saveData:()=>saveData(),applySave:d=>applySave(d),saveGame:()=>saveGame(),readSave:()=>readSave(),get D5(){return D5},day5Live:()=>day5Live(),die:k=>die(k),respawn:()=>respawn(),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),igniteAnywhere:(x,z)=>fireAnywhere(()=>igniteFire(x,z,.9)),glitch:i=>glitch(stageAnims[i]),foodFight:r=>foodFight(r),PARKED,crossingCustomer:c=>crossingCustomer(c),get fight(){return LIFE.fight},carryNPC:n=>carryNPC(n),releaseNPC:s=>releaseNPC(s),get heldNPC(){return heldNPC},hitNPC:(n)=>hitNPC(n,null,'x'),serveTo:p=>serveTo(p),setHeld:it=>{held=it;},puddles,knockDown:(n,s)=>knockDown(n,s,null),setNight:n=>setNight(n),spawnNPC:(...a)=>spawnNPC(...a),get creep(){return creep},get tut(){return tut},set tut(v){tut=v},get door(){return doorLocked},set door(v){doorLocked=v},get cop(){return cop},get shopTab(){return shopTab},WAITS,SLOTS,ACT,arsonists,stageAnims,STAGE_SPOTS,storyMorning,startFinale,startMontage,buildAct2,spawnArsonist,placeAnim,ANIMS,MAN_DEF,acceptMan,deliverMan,get ammo(){return ammo},set ammo(v){ammo=v},get MONT(){return MONT},talkCopGun,installSprinklers,sprinklerHeads,clk,setDay:(d)=>{clk.day=d;},addMoney:(v)=>addMoney(v),get money(){return money},rival,notes,readNote,fireGun,openShop,renderShop,setShopTab:(t)=>{shopTab=t;},shopTabs,updateMontage};
+window.__ST={get ARM(){return ARM},spawnCool:()=>spawnCool(),talkCool:()=>talkCool(),coolAnswer:y=>coolAnswer(y),get COOL(){return COOL},get REV(){return REV},get OLDPZ(){return OLDPZ},get FLASH(){return FLASH},get anims(){return stageAnims},get VENT(){return VENT},ACH,ach:id=>ach(id),INTRO,knock:(n,s)=>knockDown(n,s),carry:n=>carryNPC(n),grind:n=>grindNPC(n),insertCoin:()=>insertCoin(),SE,set doorLocked(v){doorLocked=v},GOT,openGOT:()=>openGOT(),SEAT,MG,openMG:()=>openMG(),closeMG:()=>closeMG(),spawnBandit:()=>spawnBandit(),spawnRobber:()=>spawnRobber(),get builds(){return builds},placeDef:(id,x,z,r)=>placeBuild(CATALOG.defence.find(d=>d.id===id),x,z,r||0),defOk:(id,x,z)=>placeOk(CATALOG.defence.find(d=>d.id===id),x,z,0),tileOk:(x,z)=>placeOk(CATALOG.floors[0],x,z,0),placeTile:(x,z)=>placeBuild(CATALOG.floors[1],x,z,0),N2,bombs,get powerNight(){return powerNight()},spawnBomber:()=>spawnBomber(),spawnInspector:()=>spawnInspector(),plantBomb:(x,z,f)=>plantBomb(x,z,f),setDoor:v=>setDoor(v),refuel:()=>refuel(),camZap:()=>camZap(),camLure:()=>camLure(),jumpscare:i=>jumpscare(stageAnims[i]),messCount:()=>messCount(),get arsonists(){return arsonists},saveData:()=>saveData(),applySave:d=>applySave(d),saveGame:()=>saveGame(),readSave:()=>readSave(),get D5(){return D5},day5Live:()=>day5Live(),die:k=>die(k),respawn:()=>respawn(),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),igniteAnywhere:(x,z)=>fireAnywhere(()=>igniteFire(x,z,.9)),glitch:i=>glitch(stageAnims[i]),foodFight:r=>foodFight(r),PARKED,crossingCustomer:c=>crossingCustomer(c),get fight(){return LIFE.fight},carryNPC:n=>carryNPC(n),releaseNPC:s=>releaseNPC(s),get heldNPC(){return heldNPC},hitNPC:(n)=>hitNPC(n,null,'x'),serveTo:p=>serveTo(p),setHeld:it=>{held=it;},puddles,knockDown:(n,s)=>knockDown(n,s,null),setNight:n=>setNight(n),spawnNPC:(...a)=>spawnNPC(...a),get creep(){return creep},get tut(){return tut},set tut(v){tut=v},get door(){return doorLocked},set door(v){doorLocked=v},get cop(){return cop},get shopTab(){return shopTab},WAITS,SLOTS,ACT,arsonists,stageAnims,STAGE_SPOTS,storyMorning,startFinale,startMontage,buildAct2,spawnArsonist,placeAnim,ANIMS,MAN_DEF,acceptMan,deliverMan,get ammo(){return ammo},set ammo(v){ammo=v},get MONT(){return MONT},talkCopGun,installSprinklers,sprinklerHeads,clk,setDay:(d)=>{clk.day=d;},addMoney:(v)=>addMoney(v),get money(){return money},rival,notes,readNote,fireGun,openShop,renderShop,setShopTab:(t)=>{shopTab=t;},shopTabs,updateMontage};
 window.__PZ={Item,SLOTS,wallMeshes,paintMats,get paintHover(){return paintHover},fires,rats,panes,igniteFire:(x,z,s)=>igniteFire(x,z,s),spawnRat,blowTank,explode,get grease(){return grease},set grease(v){grease=v},get extSpray(){return extSpray},navPath:(a,b,c,d)=>navPath(a,b,c,d),NAV,inv,openShop,closeShop,get musCur(){return musCur},get musLoaded(){return Object.keys(musBuf)},secCam,setCam:i=>setCam(i),spawnCop,talkCop,get cop(){return cop},get shockReady(){return shockReady},startRampage,shockAt,get dlg(){return dlg},BP,builds,openBP,closeBP,CATALOG,placeBuild,get appeal(){return appeal()},clk,completeShift,toggleLock,get tut(){return tut},get creep(){return creep},npcs,staff,hire:r=>hire(r),takeOrder:p=>takeOrder(p),openTerm,get money(){return money},addMoney:v=>addMoney(v),get sfx(){return {loaded:Object.keys(sfxBuf),hum:humGain?+humGain.gain.value.toFixed(2):null}},openCams,setCam:i=>setCam(i),get camMode(){return camMode},GR,die:k=>die(k),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),gibs,people,colliders,G,camera,items,interactE,primary,throwHeld,orders,get tool(){return tool},get held(){return held},get me(){return me}};
 
 Object.assign(LAYOUT,{desk:DESK,waits:WAITS,prep:PREP,tankSpots:TANK_SPOTS,staffEntry:ENTRY,staffRoutes:ROUTE,staffFace:FACE,cams:CAMS,chair:CHAIR,slots:SLOTS,stageSpots:STAGE_SPOTS,animStops:R2,animRoute:ROUTE2,vent:{tube:TUBE,office:OG,hall:FG,parts:PG},areas:AREAS,areas2:AREAS2,tileRegions:TILE_REGIONS,lot:LOT,grinder:GR});

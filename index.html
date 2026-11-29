@@ -2959,7 +2959,7 @@ function shotNPC(p,point,dir){if(p.dead)return;
   if(p.insp){killNPC(p,point,dir);addMoney(-150);ACT.closed=clk.day+1;toast('You SHOT the health inspector. -$150 and you\'re closed tomorrow.');setTimeout(()=>{if(npcs.includes(p))removeNPC(p);},25000);return;}
   if(p.arson){killArsonist(p,point,dir);return;}
   killNPC(p,point,dir);
-  if(p.cultist&&p.state==='rampage'){addMoney(15);toast('Cultist stopped! $15 bounty.');cash();}
+  if(p.cultist){addMoney(15);toast('Cultist stopped! $15 bounty.');cash();const o=orders.find(o=>o.id===p.order);if(o){orders.splice(orders.indexOf(o),1);drawScreens();}}
   else if(p.role){fire(p,p.name+' was shot. You have one less '+p.role+'.');}
   else{addMoney(-80);toast('You shot '+p.name.split(' ')[0]+'! The family is suing. -$80');for(const n of npcs)if(!n.role&&!n.arson&&!n.isCop&&!n.dead&&n.state!=='leave'&&n.state!=='rampage'){n.run=true;customerLeaves(n,false);}}
   setTimeout(()=>{if(npcs.includes(p)&&p.dead)removeNPC(p);},25000);}

@@ -2967,10 +2967,15 @@ function gunMesh(){const g=new THREE.Group();const d=M({color:0x2a2b2e,roughness
   const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.09,10),d);cyl.rotation.x=Math.PI/2;cyl.position.set(0,.03,-.04);g.add(cyl);
   const frame=new THREE.Mesh(new THREE.BoxGeometry(.05,.07,.16),d);frame.position.set(0,.02,-.06);g.add(frame);
   const grip=new THREE.Mesh(new THREE.BoxGeometry(.045,.16,.07),w);grip.position.set(0,-.07,-.13);grip.rotation.x=-.35;g.add(grip);return g;}
+// the man in the new pizzeria: closed doors, timers and canisters don't send him away. A bullet does.
+function manTargets(){if(!ACT.two||!clk.night)return [];return stageAnims.filter(a=>aid(a)==='a_man'&&a.n&&animActive(a)&&a.n.st!=='stage'&&a.n.st!=='back').map(a=>a.c.g);}
+function shootMan(a,pt){for(let i=0;i<5;i++)puff(pt.clone().add(new V3(rand(-.2,.2),rand(-.2,.2),rand(-.2,.2))),0x222222);
+  if(!playSfx('stunScream',.8,.8))noise(.6,1200,.4,.8);sendHome(a,true);a.n.w=pause2(a)*2;staticT=.3;shakeT=Math.max(shakeT,.3);
+  toast2('manshot','He\'s gone. For now.',4);}
 function fireGun(){if(gunCD.t>0)return;if(ammo<=0){tone(900,800,.04,'square',.03);toast('Click. Out of ammo (buy more in the shop)');gunCD.t=.3;return;}
   ammo--;gunCD.t=.42;const f=forward();const from=me.pos.clone().addScaledVector(f,.9).add(new V3(0,1.42,0));
   aimRay.setFromCamera(mouse,camera);aimRay.far=60;const dir=aimRay.ray.direction.clone();
-  const targets=[...npcs.map(n=>n.mesh),...items.filter(i=>i.type==='tank'&&!i.heldBy).map(i=>i.mesh),...panes.filter(p=>!p.broken).map(p=>p.mesh),...rats.map(r=>r.g),...camBlockers,...arsonists.filter(a=>a.can).map(a=>a.can)];
+  const targets=[...npcs.map(n=>n.mesh),...items.filter(i=>i.type==='tank'&&!i.heldBy).map(i=>i.mesh),...panes.filter(p=>!p.broken).map(p=>p.mesh),...rats.map(r=>r.g),...camBlockers,...arsonists.filter(a=>a.can).map(a=>a.can),...manTargets()];
   const hits=aimRay.intersectObjects(targets,true).filter(h=>h.point.distanceTo(camera.position)>.4&&!(me.mesh===h.object||isChildOf(h.object,me.mesh)));
   const h=hits[0];const to=h?h.point.clone():aimRay.ray.origin.clone().addScaledVector(dir,60);
   const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([from,to]),new THREE.LineBasicMaterial({color:0xfff0a0,transparent:true,opacity:.9}));scene.add(ln);tracers.push({ln,t:.07});
@@ -2983,6 +2988,7 @@ function fireGun(){if(gunCD.t>0)return;if(ammo<=0){tone(900,800,.04,'square',.03
   q=o;while(q&&!q.userData.rat)q=q.parent;if(q){killRat(q.userData.rat,from);return;}
   const pn=panes.find(p=>p.mesh===o);if(pn){breakPane(pn,from);return;}
   const ar=arsonists.find(a=>a.can&&isChildOf(o,a.can));if(ar){canBurst(ar);return;}
+  const man=stageAnims.find(a=>manTargets().includes(a.c.g)&&isChildOf(o,a.c.g));if(man){shootMan(man,h.point);return;}
   puff(h.point,0x8a8a80);}
 const isChildOf=(o,p)=>{while(o){if(o===p)return true;o=o.parent;}return false;};
 function killNPC(p,point,dir){p.down=true;p.dead=true;p.shock=0;p.path=[];p.state='dead';p.vel.set(0,0,0);
@@ -3682,7 +3688,7 @@ function updateAnim2(a,dt){if(!a.n)sendHome(a,true);const n=a.n,g=a.c.g,id=aid(a
   if(!animActive(a)){if(n.st!=='stage')sendHome(a,true);return;}
   n.boost=Math.max(0,(n.boost||0)-dt);const sp=speed2(a);
   // a thrown gas canister to the face: stunned, screams, runs back to the stage
-  if(clk.night&&n.st!=='stage'&&n.st!=='back'&&n.st!=='stun'&&!N2.scare)for(const it of items){if(it.type!=='tank'||it===held||it.heldBy||it.vel.length()<3)continue;
+  if(clk.night&&id!=='a_man'&&n.st!=='stage'&&n.st!=='back'&&n.st!=='stun'&&!N2.scare)for(const it of items){if(it.type!=='tank'||it===held||it.heldBy||it.vel.length()<3)continue;
     if(Math.hypot(it.pos.x-g.position.x,it.pos.z-g.position.z)<1&&it.pos.y<2.6){it.vel.multiplyScalar(-.3);n.path=[];n.st='stun';n.stun=1.4;n.boost=0;
       if(!playSfx('stunScream',.9))noise(.6,1200,.4,.8);shakeT=Math.max(shakeT,.3);toast2('stun'+id,'💥 '+a.def.name+' got hit and ran back to the stage!',4);break;}}
   if(id==='a_man'&&n.st!=='stage'&&n.st!=='back'&&seen2(a))return; // he only moves when nobody is looking
@@ -3690,15 +3696,15 @@ function updateAnim2(a,dt){if(!a.n)sendHome(a,true);const n=a.n,g=a.c.g,id=aid(a
     case 'stage':n.w-=dt;if(n.w<=0){if(id==='a_tom'){walk2(a,...R2.till);n.goal='till';}else{n.node=0;n.goal=ROUTE2[0];walk2(a,...R2[n.goal]);}n.st='go';odd(25);}break;
     case 'go':
       if(id==='a_duck'&&N2.lure&&n.goal!=='lure'){walk2(a,N2.lure.x,N2.lure.z);n.goal='lure';}
-      if(move2(a,dt,sp)){if(n.goal==='door'){n.st='door';n.doorT=id==='a_man'?rand(2.5,4):rand(5,8);n.closedT=0;toast2('door'+id,'You hear something right outside the office door...',12);}
+      if(move2(a,dt,sp)){if(n.goal==='door'){n.st='door';n.doorT=id==='a_man'?rand(2.5,4):rand(5,8);n.closedT=0;toast2('door'+id,id==='a_man'&&ACT.two?'He\'s at the office door. He won\'t leave. Only a bullet will make him go.':'You hear something right outside the office door...',12);}
         else if(n.goal==='till'){n.st='steal';n.stealT=0;n.leave=rand(30,45);}
         else{n.st='hold';n.w=n.goal==='lure'?rand(6,10):pause2(a);}}break;
     case 'hold':n.w-=dt;if(n.w<=0){if(n.goal==='lure'){let best=0,bd=1e9;ROUTE2.forEach((k,i)=>{const d=Math.hypot(R2[k][0]-g.position.x,R2[k][1]-g.position.z);if(d<bd){bd=d;best=i;}});n.node=best;}else n.node=Math.min((n.node||0)+1,ROUTE2.length-1);
       n.goal=ROUTE2[n.node];walk2(a,...R2[n.goal]);n.st='go';}break;
-    case 'door':n.doorT-=dt;if(N2.door){n.closedT+=dt;if(n.closedT>(id==='a_man'?22:3.5)){sendHome(a);achProg('door');if(id==='a_mayor')N2.music=Math.max(N2.music,60);playSfx('knock',.7,.8);}}
+    case 'door':n.doorT-=dt;if(N2.door){n.closedT+=dt;if(id!=='a_man'&&n.closedT>3.5){sendHome(a);achProg('door');if(id==='a_mayor')N2.music=Math.max(N2.music,60);playSfx('knock',.7,.8);}}
       else if(n.doorT<=0){if(playerInOffice())jumpscare(a);else{n.st='hunt';n.huntT=0;n.give=25;}}break;
     case 'rush':if(move2(a,dt,sp*2.4)){n.st='door';n.doorT=2.2;n.closedT=0;}break;
-    case 'hunt':n.give-=dt;n.huntT-=dt;if(n.huntT<=0&&me){n.huntT=.3;walk2(a,me.pos.x,me.pos.z);}move2(a,dt,sp*1.75);if(n.give<=0)sendHome(a);break;
+    case 'hunt':n.give-=dt;n.huntT-=dt;if(n.huntT<=0&&me){n.huntT=.3;walk2(a,me.pos.x,me.pos.z);}move2(a,dt,sp*1.75);if(n.give<=0&&id!=='a_man')sendHome(a);break;
     case 'steal':n.stealT+=dt;g.rotation.y=Math.PI;if(n.stealT>4){n.stealT=0;addMoney(-6);playSfx('cash',.4,.7);toast2('tom','💸 Entrepreneur Tom is in the till! -$6 a grab. ZAP him on CAM 2.',10);}n.leave-=dt;if(n.leave<=0)sendHome(a);break;
     case 'back':if(move2(a,dt,sp*1.2)){g.position.set(a.sp.x,a.sp.x>28.2?.6:0,a.sp.z);g.rotation.set(0,-Math.PI/2,0);n.st='stage';n.w=pause2(a)*1.2;}break;
     case 'stun':n.stun-=dt;g.rotation.z=Math.sin(performance.now()*.05)*.12;if(n.stun<=0){g.rotation.z=0;sendHome(a);n.boost=6;}break;}

@@ -1321,7 +1321,7 @@ function completeShift(opt){opt=opt||{};if(shiftBusy)return;if(clk.night&&clk.da
       for(const n of [...npcs])if(!n.role)removeNPC(n);cop=null;copPending=0;for(const s of DESK)s.who=null;for(const w of WAITS)w.who=null;orders.length=0;drawScreens();staffHome();
       clk.day++;clk.min=0;setNight(true);objective('Lock the front door');}
     else{ // night -> next day
-      clk.min=9*60;setNight(false);doorLocked=false;if(creep){removeNPC(creep);creep=null;}staffBack();custT=6;if(clk.day>=2&&!shockReady)copPending=4;const first=tut===6;tut=tut?7:0;objective(first?'Day 1. Customers come in through the front. Take their orders at the desk, make their pizzas, and Complete Shift on the office PC when the day is done (hire help there too).':'');}if(!clk.night)storyMorning(clk.day);
+      clk.min=9*60;setNight(false);doorLocked=false;if(creep){removeNPC(creep);creep=null;}staffBack();custT=6;if(clk.day>=2&&!shockReady&&!ACT.two)copPending=4;const first=tut===6;tut=tut?7:0;objective(first?'Day 1. Customers come in through the front. Take their orders at the desk, make their pizzas, and Complete Shift on the office PC when the day is done (hire help there too).':'');}if(!clk.night)storyMorning(clk.day);
     hudClock();seWhenDone(()=>{shiftBusy=false;saveGame();});});}
 // night 1: a single, very quiet customer
 function knock(){odd(40);if(playSfx('knock',.9))return;for(let i=0;i<3;i++)setTimeout(()=>{noise(.12,180,2,.9);tone(90,60,.12,'triangle',.08);},i*330);}
@@ -4434,7 +4434,7 @@ function saveData(){
     day:clk.day,night:clk.night,min:clk.min,money,orderNo,inv:{...inv},
     builds:builds.map(b=>[b.def.id,b.x,b.z,b.rot||0,b.slot==null?null:b.slot]),paint,
     staff:staff.map(s=>[s.role,s.name]),act:JSON.parse(JSON.stringify(ACT)),ammo,copVisit,d5fails:D5.fails,
-    anims:stageAnims.map(a=>a.def.id)};}
+    anims:stageAnims.map(a=>a.def.id),shock:shockReady};}
 function readSave(){try{const d=JSON.parse(store.get(SAVE_KEY,'null'));return d&&d.game==='work-at-a-pizzaplex'?d:null;}catch(e){return null;}}
 function saveGame(){if(!me||(tut&&tut<6)||MONT.scene)return;store.set(SAVE_KEY,JSON.stringify(saveData()));const e=$('saveDot');if(e){e.style.opacity=1;clearTimeout(saveGame.t);saveGame.t=setTimeout(()=>e.style.opacity=0,1800);}refreshSaveUI();}
 const saveLabel=d=>(d.act&&d.act.two?'New Pizzaplex · ':'')+(d.night?'Night ':'Day ')+d.day+' · $'+d.money;
@@ -4442,7 +4442,7 @@ function applySave(d){
   const act=d.act||{};tut=0;if(act.two)buildAct2();
   doorLocked=false;money=0;addMoney(d.money|0);if(d.orderNo)orderNo=d.orderNo;
   clk.day=d.day;clk.min=d.min;setNight(!!d.night);
-  Object.assign(ACT,act);setNight(!!d.night);ACT.sprinkler=false;if(act.sprinkler)installSprinklers();
+  Object.assign(ACT,act);setNight(!!d.night);shockReady=!!d.shock||!!ACT.two||clk.day>=3;ACT.sprinkler=false;if(act.sprinkler)installSprinklers();
   if(!ACT.two&&clk.day>=3){rival.visible=true;if(TOWN.soon)TOWN.soon.visible=false;}
   ammo=d.ammo|0;if(d.copVisit)copVisit=d.copVisit;D5.fails=d.d5fails|0;
   for(const k in (d.inv||{}))inv[k]=d.inv[k];

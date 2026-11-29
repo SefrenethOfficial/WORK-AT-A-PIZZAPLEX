@@ -1136,7 +1136,7 @@ function updateCustomer(p,dt){p.t+=dt;
   if(p.state==='enter'&&arrived(p)){p.state='queue';}
   if(p.state==='queue'){const free=DESK.find(s=>!s.who);if(free){free.who=p;p.state='toDesk';goTo(p,[[free.x,free.z]],Math.PI);}else if(arrived(p))goTo(p,[[3.75+rand(-1.5,1.5),7.4+rand(-.6,.6)]],Math.PI);}
   if(p.state==='toDesk'&&arrived(p)){p.state='atDesk';p.t=0;}
-  if(p.state==='atDesk'){const c=staffOf('cashier');if(c&&c.state==='duty'&&p.t>2.5&&orders.length<3){c.work='register';setTimeout(()=>{if(c.work==='register')c.work=null;},1500);takeOrder(p);}
+  if(p.state==='atDesk'){const c=staffOf('cashier');if(c&&c.state==='duty'&&p.t>2.5&&orders.length<maxOrders()){c.work='register';setTimeout(()=>{if(c.work==='register')c.work=null;},1500);takeOrder(p);}
     if(p.t>120&&!p.creepy)customerLeaves(p,true);}
   if(p.state==='waiting'){const o=orders.find(o=>o.id===p.order);if(!o){customerLeaves(p,true);return;}
     if(o.t>240&&!p.creepy){customerLeaves(p,true);return;}
@@ -1146,7 +1146,7 @@ function updateCustomer(p,dt){p.t+=dt;
     if(arrived(p))receive(p,bx);}
   if(p.state==='leave'&&arrived(p)&&!p.creepy)removeNPC(p);}
 const onCounter=i=>i.pos.y>.95&&i.pos.y<1.6&&i.pos.z>3.4&&i.pos.z<4.6&&i.pos.x>-1.95&&i.pos.x<8.7;
-function takeOrder(p){if(p.state!=='atDesk')return;if(orders.length>=3){toast('The order screens are full!');return;}
+function takeOrder(p){if(p.state!=='atDesk')return;if(orders.length>=maxOrders()){toast('The order screens are full!');return;}
   const k=p.creepy?'pep':p.cultist?'pine':Math.random()<.08?'pine':pick(ORDER_KINDS),o={id:++orderNo,kind:k,status:'WAITING',t:0,cust:p.name.split(' ')[0]};orders.push(o);p.order=o.id;drawScreens();ding();
   if(p.cultist)p.hostT=rand(50,75);
   toast(p.creepy?'"...pepperoni."':p.name.split(' ')[0]+' wants a '+KNAME[k].toLowerCase()+' pizza');const s=deskSlot(p);if(s)s.who=null;
@@ -1202,7 +1202,7 @@ function boxerAI(p,dt){if(p.state==='commute')return;
   if(p.state==='deliver'&&arrived(p)){const bx=p.carry;bx.heldBy=null;bx.pos.set(p.dropX,1.16,4.0);bx.vel.set(0,0,0);bx.sleep=false;p.carry=null;p.state='back';goTo(p,[[-1.2,1.8],...BOX_BACK],Math.PI/2);}
   if(p.state==='back'&&arrived(p))p.state='duty';}
 function updateNPCs(dt){
-  custT-=dt;if(custT<=0&&shopOpen()){custT=rand(22,40)/(1+appeal()*.05);if(npcs.filter(n=>!n.role).length<6){const c=spawnNPC(npcName(),true,4+rand(-1,1),28,null);if(shockReady&&Math.random()<ACT.cult)c.cultist=true;c.state='enter';goTo(c,[[4,14.5],[4,10.5],[3.75,7.6]]);if(Math.random()<.35)crossingCustomer(c);}}
+  custT-=dt;if(custT<=0&&shopOpen()){custT=rand(22,40)/(1+appeal()*.05)/(isRush()?3.2:1);if(npcs.filter(n=>!n.role).length<(isRush()?13:6)){const c=spawnNPC(npcName(),true,4+rand(-1,1),28,null);if(shockReady&&Math.random()<ACT.cult)c.cultist=true;c.state='enter';goTo(c,[[4,14.5],[4,10.5],[3.75,7.6]]);if(Math.random()<.35)crossingCustomer(c);}}
   if(copPending>0){copPending-=dt;if(copPending<=0)spawnCop();}
   for(let i=0;i<npcs.length;i++)for(let j=i+1;j<npcs.length;j++){const a=npcs[i],b=npcs[j];if(a.down||b.down)continue;const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz);
     if(d<.62&&d>1e-3){const push=(.62-d)*.25/d;for(const [q,s] of [[a,-1],[b,1]]){if(!q.path.length&&!q.run)continue;const nx=q.pos.x+dx*push*s,nz=q.pos.z+dz*push*s;if(!overlaps(nx,q.pos.y+.02,nz)){q.pos.x=nx;q.pos.z=nz;}}}}
@@ -3005,7 +3005,7 @@ function updateMolotovs(dt){for(let i=molotovs.length-1;i>=0;i--){const q=moloto
   if(q.sp.kind==='window'&&!q.broke&&k>.3){q.broke=true;const pn=panes.find(p=>!p.broken&&q.sp.pane(p));if(pn)breakPane(pn,q.from);}
   if(k>=1){scene.remove(q.m);molotovs.splice(i,1);noise(.5,4200,.5,.5);for(let k2=0;k2<4;k2++)igniteFire(q.to.x+rand(-1.1,1.1),q.to.z+rand(-1.1,1.1),.7);
     toast('🔥 A firebomb came through the '+(q.sp.kind==='door'?'front door':'window')+'!');}}}
-function updateStory(dt,t){updateDay5(dt);updateAct2Hard(dt,t);updateLotThreats(dt,t);updateTown(dt,t);updateServe(dt,t);updateCarry(dt,t);updateChaos3(dt,t);gunCD.t=Math.max(0,gunCD.t-dt);updateMolotovs(dt);for(const p of arsonists)if(p.state!=='light'&&p.mesh.userData.rArm)p.mesh.userData.rArm.rotation.x=lerp(p.mesh.userData.rArm.rotation.x,0,.1);
+function updateStory(dt,t){updateDay5(dt);updateRush(dt);updateAct2Hard(dt,t);updateLotThreats(dt,t);updateTown(dt,t);updateServe(dt,t);updateCarry(dt,t);updateChaos3(dt,t);gunCD.t=Math.max(0,gunCD.t-dt);updateMolotovs(dt);for(const p of arsonists)if(p.state!=='light'&&p.mesh.userData.rArm)p.mesh.userData.rArm.rotation.x=lerp(p.mesh.userData.rArm.rotation.x,0,.1);
   if(!ACT.two&&ACT.gunGiven&&(tut===0||tut>=6)&&!MONT.on){
     if(!clk.night&&shopOpen()){ACT.arsonT-=dt;if(ACT.arsonT<=0){ACT.arsonT=clk.day>=5?(clk.min>=20*60?rand(8,14):rand(18,32)):rand(28,48);spawnArsonist();if(clk.day>=5&&Math.random()<.35)setTimeout(()=>spawnArsonist(),3000);}}
     if(clk.night&&clk.day>=5&&doorLocked&&!ACT.arsonNightDone){ACT.arsonT-=dt;if(ACT.arsonT<=0){ACT.arsonNightDone=true;spawnArsonist();}}}
@@ -4219,6 +4219,48 @@ function endIntro(){if(!INTRO.on)return;INTRO.on=false;const f=$('fade');f.textC
   INTRO.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();});INTRO.scene=null;}
 if(INTRO.on){$('title').classList.add('hidden');canvas.addEventListener('mousedown',e=>{if(INTRO.on&&e.button===0&&INTRO.coin<0&&introHit(e.clientX,e.clientY)){e.stopImmediatePropagation();insertCoin();}},true);
   addEventListener('keydown',e=>{if(!INTRO.on)return;e.preventDefault();e.stopImmediatePropagation();if(INTRO.coin<0&&(e.code==='Enter'||e.code==='Space'))insertCoin();},true);try{document.activeElement&&document.activeElement.blur();}catch(e){}}
+
+// ================================================================ DAY 5 RUSH: a supply conveyor down the side of the screen, triple the customers,
+// and three cardboard order screens over the kitchen that nobody remembers ordering
+const isRush=()=>!ACT.two&&!clk.night&&clk.day===5;
+const maxOrders=()=>isRush()?6:3;
+// the cardboard screens (orders 4-6): taped-together boxes hanging on string
+const CARD_SCREENS=[];
+{const card=M({color:0xb08a58,roughness:.95}),cardD=M({color:0x8f6b3e,roughness:.95}),tape=M({color:0xd9c9a3,roughness:.5});
+  const scrib=tex(256,64,(g,w,h)=>{g.fillStyle='#b08a58';g.fillRect(0,0,w,h);g.fillStyle='#1a1a1a';g.font='bold 34px "Comic Sans MS",cursive';g.textAlign='center';g.fillText('ORDERS!!',w/2,44);});
+  [1.4,-1.2,-3.8].forEach((x,k)=>{const c=document.createElement('canvas');c.width=320;c.height=200;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+    const g=new THREE.Group();g.position.set(x,2.35,-6.2);g.rotation.z=[.04,-.05,.07][k];scene.add(g);
+    const b=new THREE.Mesh(new THREE.BoxGeometry(2.1,1.4,.5),card);b.position.z=-.2;g.add(b);
+    const scr=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.06),new THREE.MeshBasicMaterial({map:t}));scr.position.set(0,-.05,.052);g.add(scr);
+    for(const [fx,fy,rz] of [[-.75,.62,.3],[.72,.6,-.25]]){const f=new THREE.Mesh(new THREE.BoxGeometry(.6,.05,.45),cardD);f.position.set(fx,fy,-.2);f.rotation.z=rz;g.add(f);}
+    for(const [tx,ty,rz] of [[-.86,.42,.8],[.86,-.46,.8],[.84,.44,-.8],[-.84,-.48,-.8]]){const s=new THREE.Mesh(new THREE.BoxGeometry(.34,.07,.01),tape);s.position.set(tx,ty,.056);s.rotation.z=rz;g.add(s);}
+    const lbl=new THREE.Mesh(new THREE.PlaneGeometry(.8,.2),new THREE.MeshBasicMaterial({map:scrib}));lbl.position.set(0,.6,.053);g.add(lbl);
+    for(const sx of [-.6,.6]){const st=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,1.6,4),M({color:0xe8e2d0}));st.position.set(sx,1.5,-.2);g.add(st);}
+    g.traverse(o=>{if(o.isMesh)o.castShadow=true;});g.visible=false;CARD_SCREENS.push(g);screens.push({c,t,x});});
+  drawScreens();}
+// the conveyor
+const RUSH={items:[],spawnT:0,intro:false};
+const RUSH_ITEMS=[{k:'dough',ic:'🫓',name:'Dough',w:5},{k:'box',ic:'📦',name:'Pizza box',w:4},{k:'pizza',ic:'🍕',name:'Pre-topped pizza (raw)',w:3},{k:'ext',ic:'🧯',name:'Extinguisher',w:1.6},{k:'meat',ic:'🥩',name:'Meat',w:1},{k:'ammo',ic:'🔫',name:'+6 ammo',w:1.4,cond:()=>ACT.gunGiven}];
+{const st=document.createElement('style');st.textContent=`#rush{position:fixed;right:10px;top:112px;bottom:70px;width:84px;z-index:9;display:none;pointer-events:none}
+  #rushBelt{position:absolute;inset:0;border-left:5px solid #3a3d42;border-right:5px solid #3a3d42;background:repeating-linear-gradient(180deg,#2a2c30 0 14px,#1d1f22 14px 28px);background-size:100% 28px;animation:rushRoll .4s linear infinite;box-shadow:inset 0 0 14px #000,0 0 0 2px #111}
+  @keyframes rushRoll{to{background-position:0 28px}}
+  #rushHead{position:absolute;top:-24px;left:-6px;right:-6px;height:22px;background:#c9a227;color:#111;font:bold 10px Arial;display:flex;align-items:center;justify-content:center;border:2px solid #111;letter-spacing:1px}
+  .rushIt{position:absolute;left:6px;width:62px;height:54px;border-radius:8px;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:28px;cursor:pointer;pointer-events:auto;will-change:transform;user-select:none}
+  .rushIt span{font:bold 8px Arial;color:#fff;text-align:center;line-height:1.1;margin-top:1px}.rushIt:hover{background:rgba(255,210,31,.35);border-color:#ffd21f}
+  #rushKey{position:absolute;bottom:-22px;left:-6px;right:-6px;text-align:center;font:bold 10px Arial;color:#fff;text-shadow:0 1px 2px #000}`;document.head.appendChild(st);
+  const d=document.createElement('div');d.id='rush';d.innerHTML='<div id="rushHead">▼ SUPPLIES ▼</div><div id="rushBelt"></div><div id="rushKey">C = grab lowest</div>';document.body.appendChild(d);
+  addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat&&$('rush').style.display==='block'){const low=RUSH.items.reduce((a,b)=>!a||b.y>a.y?b:a,null);if(low)rushTake(low);}});}
+function rushSpawn(){const pool=RUSH_ITEMS.filter(d=>!d.cond||d.cond()),tot=pool.reduce((s,d)=>s+d.w,0);let r=Math.random()*tot,def=pool[0];for(const d of pool){r-=d.w;if(r<=0){def=d;break;}}
+  const el=document.createElement('div');el.className='rushIt';el.innerHTML=def.ic+'<span>'+def.name+'</span>';const it={def,el,y:-60};el.onmousedown=e=>{e.stopPropagation();e.preventDefault();rushTake(it);};$('rushBelt').appendChild(el);RUSH.items.push(it);}
+function rushTake(it){const i=RUSH.items.indexOf(it);if(i<0||!me||!alive)return;RUSH.items.splice(i,1);it.el.remove();const k=it.def.k;
+  if(k==='ammo'){ammo+=6;playSfx('equip',.4);toast('🔫 +6 rounds ('+ammo+')');return;}
+  const o=new Item(k,me.pos.x,1.3,me.pos.z);if(k==='pizza'){o.s.sauce=1;o.s.cheese=1;o.build();}
+  if(!held&&!tool&&!heldGib&&!heldNPC){held=o;}else dropFront(o,0);playSfx('equip',.35,1.1)||blip(520,.05);}
+function updateRush(dt){const on=isRush()&&me&&alive&&!uiBusy()&&!SE.on;const box=$('rush');const want=on?'block':'none';if(box.style.display!==want)box.style.display=want;
+  for(const g of CARD_SCREENS)g.visible=isRush();
+  if(isRush()&&!RUSH.intro&&me&&!shiftBusy){RUSH.intro=true;setTimeout(()=>toast('📦 Three CARDBOARD order screens are hanging over the kitchen... nobody ordered those. Up to 6 orders today. Grab supplies off the conveyor (click, or press C).'),2500);}
+  if(!on)return;RUSH.spawnT-=dt;if(RUSH.spawnT<=0){RUSH.spawnT=rand(1.4,2.4);rushSpawn();}
+  const H=box.clientHeight;for(const it of [...RUSH.items]){it.y+=dt*62;it.el.style.transform=`translateY(${it.y.toFixed(1)}px)`;if(it.y>H-50){it.el.remove();RUSH.items.splice(RUSH.items.indexOf(it),1);}}}
 
 // ---------------------------------------------------------------- title screen: letters fly in from every side, a chunky 3D face, title song
 {const dirs=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[1,-1],[-1,1]];let i=0;

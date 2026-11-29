@@ -1221,7 +1221,7 @@ function updateNPCs(dt){
   for(let i=0;i<npcs.length;i++)for(let j=i+1;j<npcs.length;j++){const a=npcs[i],b=npcs[j];if(a.down||b.down)continue;const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz);
     if(d<.62&&d>1e-3){const push=(.62-d)*.25/d;for(const [q,s] of [[a,-1],[b,1]]){if(!q.path.length&&!q.run)continue;const nx=q.pos.x+dx*push*s,nz=q.pos.z+dz*push*s;if(!overlaps(nx,q.pos.y+.02,nz)){q.pos.x=nx;q.pos.z=nz;}}}}
   for(const p of [...npcs]){if(p.carried)continue;if(p.down||p.state==='rampage'){if(p.flyT>0)p.flyT-=dt;else{p.vel.x=p.vel.z=0;}step(p,{x:0,z:0},dt);}else npcMove(p,dt);if(!npcs.includes(p))continue;
-    if(p.insp)updateInspector(p,dt);else if(p.arson)updateArson(p,dt);else if(p.coolGuy){p.vel.x=p.vel.z=0;}else if(p.isCop)updateCop(p);else if(p.role){if(!p.down)updateStaff(p,dt);}else{updateCult(p,dt);if(npcs.includes(p)&&!p.down&&p.state!=='rampage')updateCustomer(p,dt);}}
+    if(p.insp)updateInspector(p,dt);else if(p.arson)updateArson(p,dt);else if(p.coolGuy||p.cutExtra){p.vel.x=p.vel.z=0;}else if(p.isCop)updateCop(p);else if(p.role){if(!p.down)updateStaff(p,dt);}else{updateCult(p,dt);if(npcs.includes(p)&&!p.down&&p.state!=='rampage')updateCustomer(p,dt);}}
   if(!clk.night)wageT-=dt;if(wageT<=0){wageT=60;const w=staff.reduce((a,s)=>a+ROLES[s.role].wage,0);if(w){addMoney(-w);toast('Paid $'+w+' in wages');
     if(money<0){const s=staff[staff.length-1];fire(s,s.name+' quit, you couldn\'t pay them!');}}}}
 // carried things + arms
@@ -1280,7 +1280,7 @@ function tanksToOffice(){const spots=[[-14.7,-9],[-14.2,-9],[-14.7,-9.5],[-14.2,
 function openTerm(){termOpen=true;termPage='main';for(const k in keys)keys[k]=false;$('prompt').innerHTML='';renderTerm();$('term').classList.remove('hidden');playSfx('blip',.8);}
 function closeTerm(quiet){termOpen=false;$('term').classList.add('hidden');if(!quiet)playSfx('blip',.6,.75);}
 addEventListener('keydown',e=>{if(!termOpen)return;if(termPage==='arcade'&&!MG.on&&!GOT.on){if(e.code==='Digit1'){openMG();return;}if(e.code==='Digit2'){openGOT();return;}}if(termPage==='main'&&!MG.on&&!GOT.on){if(e.code==='Digit5'){termPage='arcade';renderTerm();return;}if(e.code==='Digit7'){termPage='ach';renderTerm();return;}if(e.code==='Digit8'){termPage='bj';renderTerm();return;}if(e.code==='Digit9'&&clk.night){tanksToOffice();return;}if(e.code==='Digit6'){closeTerm();return;}if(e.code==='Digit1'){closeTerm(true);openCams();}if(e.code==='Digit2'){termPage='hire';renderTerm();}if(e.code==='Digit3')openBP();if(e.code==='Digit4')completeShift();if(e.code==='Digit5')closeTerm();}});
-const uiBusy=()=>camMode||termOpen||BP.on||!!dlg||MONT.on||MG.on||GOT.on||!!window.__coolPick;
+const uiBusy=()=>camMode||termOpen||BP.on||!!dlg||MONT.on||MG.on||GOT.on||!!window.__coolPick||!!window.__cut;
 
 // ---------------------------------------------------------------- the clock, day/night (only changes when you Complete Shift), the front door lock, the night-1 tutorial
 const clk={day:1,night:true,min:0};let doorLocked=false,lightMul=1,tut=0,tutT=0,creep=null,shiftBusy=false;
@@ -1316,7 +1316,7 @@ function completeShift(opt){opt=opt||{};if(shiftBusy)return;if(clk.night&&clk.da
   if(clk.night){if(!doorLocked){toast("Lock the front door first!");return;}if(clk.day===1&&tut&&tut<6){toast("You're not done yet...");return;}}
   shiftBusy=true;closeTerm(true);if(camMode)closeCams(false);if(MG.on)closeMG();if(GOT.on)closeGOT();(opt.cut?(w,cb)=>cb():shiftEndAnim)(clk.night,()=>{const bill=[...(opt.bill||[])];if(opt.fee)addMoney(-opt.fee);if(ACT.two&&ACT.loan&&clk.night&&clk.day>=7){const L=Math.min(120,25+15*(clk.day-7));addMoney(-L);bill.push('town loan -$'+L);}const pn=repairPanes();if(pn){addMoney(-8*pn);bill.push('glass repairs -$'+(8*pn));}if(fires.length){const c=fires.length*5;addMoney(-c);for(const f of [...fires])killFire(f,true);bill.push('fire department -$'+c);}
     storyShift(!clk.night);if(!clk.night&&clk.day>=4&&!ACT.two)ACT.arsonT=rand(12,25);if(ACT.water){bill.push('water bill -$'+ACT.water*2);addMoney(-ACT.water*2);ACT.water=0;}
-    restockTanks();restockExt();if(bill.length){seBills(bill);const bl='Bills: '+bill.join(', ');seWhenDone(()=>setTimeout(()=>toast(bl),400));}if(opt.cut)d5Flash('FACIAL ANNIHILATION','-$'+opt.fee+' · it\'s morning',3200);
+    restockTanks();restockExt();if(bill.length){seBills(bill);const bl='Bills: '+bill.join(', ');seWhenDone(()=>setTimeout(()=>toast(bl),400));}if(opt.cut&&opt.fee)d5Flash('FACIAL ANNIHILATION','-$'+opt.fee+' · it\'s morning',3200);
     if(!clk.night){ // day -> night
       for(const n of [...npcs])if(!n.role)removeNPC(n);cop=null;copPending=0;for(const s of DESK)s.who=null;for(const w of WAITS)w.who=null;orders.length=0;drawScreens();staffHome();
       clk.day++;clk.min=0;setNight(true);objective('Lock the front door');}
@@ -3933,6 +3933,8 @@ function buildRevampDecor(){
   neonSign('PIZZAPLEX',5.5,1.3,4,3.45,.22,0,'#ff3fa4');
   banner('★ GRAND RE-OPENING ★',5.2,4,3.55,11.68,Math.PI);
   neonSign('★ SHOW HALL ★',4.2,.9,23.2,3.6,.22,0,'#3fe0ff');
+  {const bk=plane(10.2,1.9,new THREE.MeshBasicMaterial({color:0x120724}),2,H+.95,D+.43,{rx:0,parent:NEWPZ});neonSign('★ PIZZAPLEX ★',9.6,1.7,2,H+.95,D+.46,0,'#ff3fa4');}
+  balloons(.9,12.9);balloons(7.1,12.9);
   // an arcade-carpet rug in the show hall
   plane(7.6,8.4,pm.carpet,23.2,.047,5.4,{parent:NEWPZ});
   // the safer oven gets a sign
@@ -4007,8 +4009,38 @@ function coolAnswer(yes){{const el=$('coolPick');if(el)el.style.display='none';}
   addMoney(-100);cash();dialog('Cool Guy 1997',["Excellent. Close your eyes, dude."],()=>{
     let w=$('whiteout');if(!w){w=document.createElement('div');w.id='whiteout';w.style.cssText='position:fixed;inset:0;background:#fff;z-index:80;opacity:0;pointer-events:none;transition:opacity .35s';document.body.appendChild(w);}
     playSfx('shock',.7,1.6);noise(1.2,6000,.3,.6);tone(400,1600,1,'sine',.08);w.style.transition='opacity .35s';w.style.opacity=1;
-    setTimeout(()=>{coolLeave(true);applyRevamp();},600);
-    setTimeout(()=>{w.style.transition='opacity 1.6s';w.style.opacity=0;playSfx('ding',.8);toast('✨ Cool Guy 1997 is gone. The whole place is... TUBULAR.');objective('The pizzeria got a total makeover. New menu: SUPREME and WHITE pizzas. New stuff in the shop. There\'s an UPSTAIRS (outside stairs on the west wall). Survive until 6 AM.');saveGame();},1500);});}
+    setTimeout(()=>{coolLeave(true);applyRevamp();ventReset();if(camMode)closeCams(false);if(termOpen)closeTerm(true);
+      N2.hadOut=false;if(N2.out)powerBack();clk.min=6*60;doorLocked=true;shiftBusy=false;completeShift({cut:true});revealCutscene();},600);
+    setTimeout(()=>{w.style.transition='opacity 1.6s';w.style.opacity=0;},1500);});}
+// ---- the reveal: the next morning, a confused crowd in the lot, then the camera cranes over to the all-new building
+const CUT={on:false,t:0,extras:[],bubbles:[],skip:false,el:null};
+function bubbleSprite(text){const t=tex(512,128,(g,w,h)=>{g.fillStyle='#ffffff';g.strokeStyle='#120724';g.lineWidth=6;const r=26;g.beginPath();g.moveTo(r,6);g.lineTo(w-r,6);g.quadraticCurveTo(w-6,6,w-6,r);g.lineTo(w-6,h-34);g.quadraticCurveTo(w-6,h-14,w-r,h-14);
+    g.lineTo(w/2+16,h-14);g.lineTo(w/2,h-2);g.lineTo(w/2-16,h-14);g.lineTo(r,h-14);g.quadraticCurveTo(6,h-14,6,h-34);g.lineTo(6,r);g.quadraticCurveTo(6,6,r,6);g.closePath();g.fill();g.stroke();
+    g.fillStyle='#120724';g.font='bold 40px Trebuchet MS';g.textAlign='center';g.textBaseline='middle';g.fillText(text,w/2,(h-14)/2+3,w-30);});
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));sp.scale.set(2.4,.6,1);sp.renderOrder=10;return sp;}
+function revealCutscene(){CUT.on=true;CUT.t=0;CUT.skip=false;window.__cut=true;try{document.exitPointerLock();}catch(e){}for(const k in keys)keys[k]=false;$('hud').style.visibility='hidden';
+  if(!CUT.el){const e=document.createElement('div');e.id='cutUI';e.innerHTML='<div class="bar t"></div><div class="bar b"></div><div class="cap"></div><div class="skip">SPACE to skip</div>';document.body.appendChild(e);CUT.el=e;
+    const st=document.createElement('style');st.textContent=`#cutUI{position:fixed;inset:0;z-index:60;pointer-events:none;display:none}#cutUI .bar{position:absolute;left:0;right:0;height:11vh;background:#000}#cutUI .t{top:0}#cutUI .b{bottom:0}
+      #cutUI .cap{position:absolute;left:0;right:0;bottom:3.5vh;text-align:center;font-family:'PS2P',monospace;font-size:18px;color:#ffd21f;text-shadow:3px 3px 0 #ff3fa4;letter-spacing:2px;transition:opacity .6s}
+      #cutUI .skip{position:absolute;right:18px;top:4vh;font-family:'PS2P',monospace;font-size:10px;color:#888}`;document.head.appendChild(st);}
+  CUT.el.style.display='block';CUT.el.querySelector('.cap').textContent='THE NEXT MORNING...';
+  const lines=['"...what just happened?"','"Wasn\'t it a dump YESTERDAY?"','"Did the building just GLOW?"','"I blinked. Now it\'s PURPLE."','"Is that a second floor?!"','"Totally... tubular?"','"I need to sit down."','"Who was the guy in shades?"'];
+  const spots=[[-4,18.2],[-2.5,19.5],[-.8,17.7],[1.3,18.9],[3,17.9],[-5.8,19.7],[.3,20.7],[4.4,19.8]];
+  spots.forEach(([x,z],i)=>{const p=spawnNPC(npcName(),true,x,z,null);p.cutExtra=true;p.state='cut';p.facing=Math.PI+rand(-.35,.35);p.path=[];CUT.extras.push(p);
+    const sp=bubbleSprite(lines[i]);sp.position.set(x,2.75+(i%2)*.25,z);sp.visible=false;scene.add(sp);CUT.bubbles.push({sp,at:.5+i*.5});});}
+addEventListener('keydown',e=>{if(!CUT.on)return;if(e.code==='Space'||e.code==='Enter'||e.code==='Escape'){CUT.skip=true;}e.stopImmediatePropagation();e.preventDefault();},true);
+function cutsceneCamera(){if(!CUT.on)return;const now=performance.now(),dt=Math.min(.1,(now-(CUT.last||now))/1000);CUT.last=now;CUT.t+=dt;const t=CUT.t;
+  const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x),a=ease((t-4.6)/5.2);
+  const p1=new V3(-8.5,1.75,25.2-Math.min(t,4.6)*.3),p2=new V3(10.5,8.2,31.5),l1=new V3(-1,1.7,18.6),l2=new V3(-3,4.4,7.5);
+  camera.position.copy(p1).lerp(p2,a);camera.lookAt(l1.clone().lerp(l2,a));
+  for(const b of CUT.bubbles)b.sp.visible=t>b.at&&t<b.at+3.4;
+  for(const p of CUT.extras){const h=p.mesh.userData.head;if(h)h.rotation.y=Math.sin(t*1.7+p.pos.x)*.5;}
+  const cap=CUT.el.querySelector('.cap');if(t>5.6&&cap.dataset.s!=='2'){cap.dataset.s='2';cap.textContent='★ THE ALL-NEW PIZZAPLEX ★';playSfx('ding',.7);}
+  if(t>12||CUT.skip)endCutscene();}
+function endCutscene(){CUT.on=false;const f=$('fade');f.textContent='';f.classList.add('on');
+  setTimeout(()=>{for(const p of CUT.extras)if(npcs.includes(p))removeNPC(p);CUT.extras.length=0;for(const b of CUT.bubbles)scene.remove(b.sp);CUT.bubbles.length=0;
+    CUT.el.style.display='none';CUT.el.querySelector('.cap').dataset.s='';$('hud').style.visibility='';window.__cut=false;f.classList.remove('on');
+    toast('✨ Cool Guy 1997 is gone. The whole place is... TUBULAR.');objective('The Pizzaplex got a total makeover. New menu: SUPREME and WHITE pizzas. New stuff in the shop. There\'s an UPSTAIRS: outside stairs on the west wall.');saveGame();},900);}
 function coolLeave(quiet){const p=COOL.npc;COOL.npc=null;N2.cool=false;if(p&&npcs.includes(p))removeNPC(p);if(!quiet)toast('He moonwalked out the front door.');}
 
 // ---- act 3 attractions (unlocked by the revamp)
@@ -4467,7 +4499,7 @@ function updateAnxiety(){const now=performance.now(),dt=Math.min(.1,(now-(ANX.la
   if(out&&k>.3)toast2?.('anx','😰 You shouldn\'t be out here at night. Get back inside.',10);
   if(ANX.v>=100&&!ANX.out){ANX.out=true;const f=$('fade');f.textContent='';f.classList.add('on');noise(.8,2000,.4,.5);if(held)dropFront(held,0);
     setTimeout(()=>{if(me){me.pos.set(-13.4,0,-9.8);me.vel.set(0,0,0);}ANX.v=0;ANX.el.style.opacity=0;f.classList.remove('on');ANX.out=false;toast('You passed out. You woke up in the office.');},2200);}}
-function updateLockAndFlash(){updateAnxiety();ventCamera();
+function updateLockAndFlash(){updateAnxiety();ventCamera();cutsceneCamera();
   // nights are first person only
   {const fp=clk.night&&G.active&&me&&!BP.on&&!SEAT.on&&!MONT.on;if(fp){G.distT=0;updateLockAndFlash.was=true;}else if(updateLockAndFlash.was&&!clk.night){updateLockAndFlash.was=false;G.distT=6.5;}}const lk=document.pointerLockElement===canvas;if(lk&&!fpLockWanted())document.exitPointerLock();
   const ch=$('crosshair');if(ch)ch.style.display=lk?'block':'none';

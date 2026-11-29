@@ -4065,7 +4065,7 @@ function seatScreen(){if(!SEAT.scr)scene.traverse(o=>{if(o.isMesh&&o.material&&o
 function sit(){SEAT.on=true;SEAT.prevDist=G.distT;SEAT.prevYaw=G.yaw;SEAT.yaw0=G.yaw;SEAT.pitch0=G.pitch;SEAT.leanT=SEAT.lean=.45;me.pos.set(CHAIR.x,0,CHAIR.z);me.vel.set(0,0,0);me.facing=Math.PI/2;
   if(!SEAT.rt){SEAT.rt=new THREE.WebGLRenderTarget(512,384);SEAT.rt.texture.colorSpace=THREE.SRGBColorSpace;}$('seatHint').classList.remove('hidden');canvas.style.filter='';
   SEAT.key='';SEAT.far=camera.far;camera.far=34;camera.updateProjectionMatrix();SEAT.bg=scene.background;scene.background=new THREE.Color(clk.night?0x020308:0x9fd0ff);renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;}
-function stand(){SEAT.on=false;camera.far=SEAT.far||600;camera.updateProjectionMatrix();scene.background=SEAT.bg??null;renderer.shadowMap.autoUpdate=true;SEAT.key='';const u=me.mesh.userData;for(const k of ['head','lArm','rArm'])if(u[k])u[k].visible=true;me.pos.set(-13.55,0,-10.2);me.vel.set(0,0,0);G.distT=G.dist=SEAT.prevDist;G.yaw=SEAT.prevYaw;
+function stand(){SEAT.on=false;camera.far=SEAT.far||600;camera.updateProjectionMatrix();scene.background=SEAT.bg??null;renderer.shadowMap.autoUpdate=true;SEAT.key='';me.mesh.visible=true;const u=me.mesh.userData;for(const k of ['head','lArm','rArm'])if(u[k])u[k].visible=true;me.pos.set(-13.55,0,-10.2);me.vel.set(0,0,0);G.distT=G.dist=SEAT.prevDist;G.yaw=SEAT.prevYaw;
   const s=seatScreen();if(s){s.material.map=termT.t;s.material.color.setHex(0xffffff);s.material.needsUpdate=true;}
   for(const id of ['term','cams','mg'])$(id).classList.remove('seat','off');for(const e of [$('term'),$('camNoise'),$('camScan'),$('camTop'),$('mgc')])if(e)e.style.cssText=e.id==='camNoise'?'':'';$('seatHint').classList.add('hidden');}
 addEventListener('wheel',e=>{if(SEAT.on)SEAT.leanT=clamp(SEAT.leanT-Math.sign(e.deltaY)*.12,0,1);},{passive:true});
@@ -4090,7 +4090,7 @@ function seatRender(dt){updateLockAndFlash();seatWarm();const want=!!(me&&alive&
   if(!SEAT.on){renderer.render(scene,camMode?secCam:BP.on?BP.cam:camera);return;}
   const scr=seatScreen();if(!scr){renderer.render(scene,camera);return;}
   // sitting pose
-  me.pos.set(CHAIR.x,0,CHAIR.z);me.vel.set(0,0,0);me.facing=Math.PI/2;const m=me.mesh,u=m.userData;m.visible=true;m.rotation.y=Math.PI/2;m.position.set(CHAIR.x+.05,-.38,CHAIR.z);
+  me.pos.set(CHAIR.x,0,CHAIR.z);me.vel.set(0,0,0);me.facing=Math.PI/2;const m=me.mesh,u=m.userData;m.visible=false;m.rotation.y=Math.PI/2;m.position.set(CHAIR.x+.05,-.38,CHAIR.z);
   if(u.lLeg){u.lLeg.rotation.x=u.rLeg.rotation.x=-1.45;}for(const k of ['head','lArm','rArm'])if(u[k])u[k].visible=false;
   // first-person camera in front of the monitor
   SEAT.lean+=(SEAT.leanT-SEAT.lean)*Math.min(1,dt*8);const c=new V3();scr.getWorldPosition(c);const d=.74-.36*SEAT.lean;

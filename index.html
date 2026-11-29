@@ -1727,7 +1727,7 @@ function ratMesh(){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.Sp
 const RAT_HOLE=new V3(-13.6,0,-15.5);
 {const h=new THREE.Mesh(new THREE.CircleGeometry(.2,14,0,Math.PI),new THREE.MeshBasicMaterial({color:0x050403}));h.position.set(-13.985,.01,-15.5);h.rotation.y=Math.PI/2;scene.add(h);}
 let ratT=45;
-function spawnRat(){const g=ratMesh();g.position.copy(RAT_HOLE);scene.add(g);const r={g,pos:RAT_HOLE.clone(),path:[],state:'seek',t:0,repT:0,target:null,carry:null,face:0,flee:0};g.traverse(o=>o.userData.rat=r);rats.push(r);odd(15);{const n=performance.now();if(sfxBuf.ratyell&&n>(spawnRat.y||0)){spawnRat.y=n+45000;playSfx('ratyell',.8);}else squeak();}return r;}
+function spawnRat(){const g=ratMesh();g.position.copy(RAT_HOLE);scene.add(g);const r={g,pos:RAT_HOLE.clone(),path:[],state:'seek',t:0,repT:0,target:null,carry:null,face:0,flee:0};g.traverse(o=>o.userData.rat=r);rats.push(r);odd(15);{const n=performance.now();if(sfxBuf.ratyell&&n>(spawnRat.y||0)){spawnRat.y=n+45000;playSfx('ratyell',.12);}else if(!sfxOnce('squeak',1.3,.08,rand(.95,1.2),rand(0,1.2),.8))tone(2600,3200,.08,'sine',.006);}return r;}
 function ratGo(r,x,z){const p=navPath(r.pos.x,r.pos.z,x,z);r.path=(p||[[x,z]]).map(q=>new V3(q[0],0,q[1]));}
 function killRat(r,from,burnt){const i=rats.indexOf(r);if(i<0)return;achProg('rats');rats.splice(i,1);scene.remove(r.g);if(r.carry){r.carry.heldBy=null;r.carry.sleep=false;r.carry=null;}
   const d=new Item('rat',r.pos.x,r.pos.y+.1,r.pos.z);if(burnt){d.s.cook=7;d.build();}if(from){const dir=r.pos.clone().sub(from).setY(0).normalize();d.vel.set(dir.x*5,3,dir.z*5);}
@@ -3789,7 +3789,7 @@ function updateAct2Hard(dt,t){updateMusicBox();if(!ACT.two||!me)return;if(!N2.do
 
 // ================================================================ PARKING LOT DEFENCE (plants-vs-zombies style) + pizza bandits + pizza robbers
 // Old pizzeria: cones, speed bumps, grease puddles, alarm bells. New pizzeria: the full catalogue.
-const LOT={x0:-16,x1:22,z0:13,z1:27.4};
+const LOT={x0:-18.4,x1:22,z0:12.3,z1:27.4};
 const dm=(c,r=.6,mt=0)=>M({color:c,roughness:r,metalness:mt});
 function bCone(){const g=new THREE.Group();const o=dm(0xff6a00,.5);for(const [x,z] of [[-.15,-.1],[.17,.08]]){const c=new THREE.Mesh(new THREE.ConeGeometry(.16,.62,14),o);c.position.set(x,.33,z);g.add(c);
   const st=new THREE.Mesh(new THREE.CylinderGeometry(.09,.115,.1,14),dm(0xf4f4f4,.4));st.position.set(x,.36,z);g.add(st);const b=new THREE.Mesh(new THREE.BoxGeometry(.38,.04,.38),dm(0x222222,.8));b.position.set(x,.02,z);g.add(b);}return g;}

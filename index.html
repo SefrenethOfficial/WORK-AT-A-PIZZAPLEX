@@ -1234,8 +1234,9 @@ function renderTerm(){const o=$('term');const funds=`FUNDS: <b style="color:${mo
   if(termPage==='main')o.innerHTML=`<div class="win"><h1>PIZZAPLEX OS v0.1</h1><div class="sub">${funds} · ${clk.night?'NIGHT':'DAY'} ${clk.day} · ${fmtTime(clk.min)} · STAFF: ${staff.length}/3 · ORDERS: ${orders.length} · APPEAL: ${appeal()}</div>
     <button data-a="cams">[1] SECURITY CAMERAS</button><button data-a="hire">[2] HIRE STAFF</button>
     <button data-a="bp" ${clk.night&&clk.day>=2?'':'disabled'}>[3] BLUEPRINT MODE <span class="k">${clk.night&&clk.day>=2?'(build attractions, walls, floors)':clk.night?'(unlocks on night 2)':'(night only)'}</span></button>
-    <button data-a="shift">[4] COMPLETE SHIFT <span class="k">${clk.night?'(go home, start the next day)':'(close up, start the night)'}</span></button><button data-a="arcade">[5] ARCADE <span class="k">(2 games)</span></button><button data-a="ach">[7] ACHIEVEMENTS <span class="k">(${Object.keys(ACH.got).length}/${ACH_LIST.length})</span></button><button data-a="off">[6] LOG OFF</button></div>`;
+    <button data-a="shift">[4] COMPLETE SHIFT <span class="k">${clk.night?'(go home, start the next day)':'(close up, start the night)'}</span></button><button data-a="arcade">[5] ARCADE <span class="k">(2 games)</span></button><button data-a="ach">[7] ACHIEVEMENTS <span class="k">(${Object.keys(ACH.got).length}/${ACH_LIST.length})</span></button><button data-a="bj">[8] BLACKJACK <span class="k">(win or lose cash)</span></button><button data-a="off">[6] LOG OFF</button></div>`;
   else if(termPage==='ach')o.innerHTML=achPage();
+  else if(termPage==='bj')o.innerHTML=bjPage(funds);
   else if(termPage==='arcade')o.innerHTML=`<div class="win"><h1>ARCADE</h1><div class="sub">${funds} · the boss is definitely not watching</div>
     <button data-a="mg">[1] 240 BITS PER MILE <span class="k">(one song, 1:20 · best ${MG.best})</span></button><button data-a="got">[2] GOD OF TREE <span class="k">(by Sefreneth)</span></button><button data-a="back">[ BACK ]</button></div>`;
   else o.innerHTML=`<div class="win"><h1>HIRE STAFF</h1><div class="sub">${funds} · wages are taken every minute · if you can't pay, they quit</div>
@@ -1244,11 +1245,28 @@ function renderTerm(){const o=$('term');const funds=`FUNDS: <b style="color:${mo
       <td>${s?`<button data-fire="${r}">FIRE</button>`:`<button data-hire="${r}" ${money<R.fee?'disabled':''}>HIRE</button>`}</td></tr>`;}).join('')}</table>
     <button data-a="back">[ BACK ]</button></div>`;
   o.querySelectorAll('button').forEach(b=>b.onclick=()=>{playSfx('click',.6)||playSfx('blip',.7)||blip(900,.03);const a=b.dataset.a;
-    if(a==='cams'){closeTerm(true);openCams();}else if(a==='hire'){termPage='hire';renderTerm();}else if(a==='back'){termPage='main';renderTerm();}else if(a==='off')closeTerm();else if(a==='mg')openMG();else if(a==='got')openGOT();else if(a==='arcade'){termPage='arcade';renderTerm();}else if(a==='ach'){termPage='ach';renderTerm();}else if(a==='shift')completeShift();else if(a==='bp')openBP();
+    if(a==='cams'){closeTerm(true);openCams();}else if(a==='hire'){termPage='hire';renderTerm();}else if(a==='back'){termPage='main';renderTerm();}else if(a==='off')closeTerm();else if(a==='mg')openMG();else if(a==='got')openGOT();else if(a==='arcade'){termPage='arcade';renderTerm();}else if(a==='ach'){termPage='ach';renderTerm();}else if(a==='bj'){termPage='bj';renderTerm();}else if(b.dataset.bj){bjAct(b.dataset.bj);renderTerm();}else if(a==='shift')completeShift();else if(a==='bp')openBP();
     else if(b.dataset.hire){hire(b.dataset.hire);renderTerm();}else if(b.dataset.fire){fire(staffOf(b.dataset.fire));renderTerm();}});}
+// ---- blackjack: bet, hit or stand, dealer draws to 17, win pays double your bet
+const BJ={bet:0,p:[],d:[],done:true,msg:'Place a bet.'};
+const bjCard=()=>({r:'A23456789TJQK'[Math.floor(Math.random()*13)],s:'♠♥♦♣'[Math.floor(Math.random()*4)]});
+const bjVal=h=>{let t=0,a=0;for(const c of h){if(c.r==='A'){a++;t+=11;}else t+='TJQK'.includes(c.r)?10:+c.r;}while(t>21&&a){t-=10;a--;}return t;};
+const bjShow=(h,hide)=>h.map((c,i)=>hide&&i===1?'<b style="display:inline-block;width:2.2em;border:1px solid #7dff8a;margin:2px">??</b>':`<b style="display:inline-block;width:2.2em;border:1px solid #7dff8a;margin:2px;color:${'♥♦'.includes(c.s)?'#ff6b6b':'#fff'}">${c.r==='T'?'10':c.r}${c.s}</b>`).join('');
+function bjEnd(win,msg){BJ.done=true;BJ.msg=msg;if(win>0){addMoney(BJ.bet*win);playSfx('coin',.8)||tone(880,1320,.15,'square',.05);}else if(win<0)tone(300,120,.3,'square',.05);}
+function bjAct(a){if(a.startsWith('bet')){const v=+a.slice(3);if(!BJ.done||money<v)return;addMoney(-v);BJ.bet=v;BJ.p=[bjCard(),bjCard()];BJ.d=[bjCard(),bjCard()];BJ.done=false;BJ.msg='Hit or stand?';
+    if(bjVal(BJ.p)===21)bjEnd(bjVal(BJ.d)===21?1:2.5,bjVal(BJ.d)===21?'Both blackjack. Push.':'BLACKJACK! You win $'+Math.round(BJ.bet*1.5)+'.');return;}
+  if(BJ.done)return;
+  if(a==='hit'){BJ.p.push(bjCard());if(bjVal(BJ.p)>21)bjEnd(-1,'Bust! You lose $'+BJ.bet+'.');}
+  if(a==='stand'){while(bjVal(BJ.d)<17)BJ.d.push(bjCard());const p=bjVal(BJ.p),d=bjVal(BJ.d);
+    if(d>21||p>d)bjEnd(2,'You win $'+BJ.bet+'!');else if(p===d)bjEnd(1,'Push. Bet returned.');else bjEnd(-1,'Dealer wins. You lose $'+BJ.bet+'.');}}
+function bjPage(funds){const hide=!BJ.done;return `<div class="win"><h1>BLACKJACK</h1><div class="sub">${funds} · dealer stands on 17 · win pays 1:1</div>
+  ${BJ.p.length?`<div>DEALER ${hide?'':'('+bjVal(BJ.d)+')'}<br>${bjShow(BJ.d,hide)}</div><div style="margin-top:8px">YOU (${bjVal(BJ.p)})<br>${bjShow(BJ.p)}</div>`:''}
+  <div style="margin:10px 0;color:#ffd84a">${BJ.msg}</div>
+  ${BJ.done?[10,25,50,100].map(v=>`<button data-bj="bet${v}" ${money<v?'disabled':''}>BET $${v}</button>`).join(''):`<button data-bj="hit">HIT</button><button data-bj="stand">STAND</button>`}
+  <button data-a="back" ${BJ.done?'':'disabled'}>[ BACK ]</button></div>`;}
 function openTerm(){termOpen=true;termPage='main';for(const k in keys)keys[k]=false;$('prompt').innerHTML='';renderTerm();$('term').classList.remove('hidden');playSfx('blip',.8);}
 function closeTerm(quiet){termOpen=false;$('term').classList.add('hidden');if(!quiet)playSfx('blip',.6,.75);}
-addEventListener('keydown',e=>{if(!termOpen)return;if(termPage==='arcade'&&!MG.on&&!GOT.on){if(e.code==='Digit1'){openMG();return;}if(e.code==='Digit2'){openGOT();return;}}if(termPage==='main'&&!MG.on&&!GOT.on){if(e.code==='Digit5'){termPage='arcade';renderTerm();return;}if(e.code==='Digit7'){termPage='ach';renderTerm();return;}if(e.code==='Digit6'){closeTerm();return;}if(e.code==='Digit1'){closeTerm(true);openCams();}if(e.code==='Digit2'){termPage='hire';renderTerm();}if(e.code==='Digit3')openBP();if(e.code==='Digit4')completeShift();if(e.code==='Digit5')closeTerm();}});
+addEventListener('keydown',e=>{if(!termOpen)return;if(termPage==='arcade'&&!MG.on&&!GOT.on){if(e.code==='Digit1'){openMG();return;}if(e.code==='Digit2'){openGOT();return;}}if(termPage==='main'&&!MG.on&&!GOT.on){if(e.code==='Digit5'){termPage='arcade';renderTerm();return;}if(e.code==='Digit7'){termPage='ach';renderTerm();return;}if(e.code==='Digit8'){termPage='bj';renderTerm();return;}if(e.code==='Digit6'){closeTerm();return;}if(e.code==='Digit1'){closeTerm(true);openCams();}if(e.code==='Digit2'){termPage='hire';renderTerm();}if(e.code==='Digit3')openBP();if(e.code==='Digit4')completeShift();if(e.code==='Digit5')closeTerm();}});
 const uiBusy=()=>camMode||termOpen||BP.on||!!dlg||MONT.on||MG.on||GOT.on;
 
 // ---------------------------------------------------------------- the clock, day/night (only changes when you Complete Shift), the front door lock, the night-1 tutorial

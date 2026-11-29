@@ -4150,7 +4150,9 @@ function fpLockWanted(){return !!(G.active&&me&&alive&&G.dist<.35&&G.distT<.35&&
 // first-person flashlight at night
 const FLASH=new THREE.SpotLight(0xfff1d6,0,20,.42,.55,1.3);FLASH.userData.noDim=true;scene.add(FLASH,FLASH.target);let flashOn=true;const BATT={v:100,last:0};{const e=document.createElement('div');e.id='batt';e.style.cssText='position:fixed;left:12px;bottom:12px;z-index:15;font:bold 13px Consolas,monospace;color:#fff;background:rgba(0,0,0,.55);padding:5px 9px;border-radius:6px;display:none';document.body.appendChild(e);}
 addEventListener('keydown',e=>{if(e.code==='KeyT'&&G.active&&!uiBusy()&&clk.night){if(!flashOn&&BATT.v<=0){toast2('batt','🔋 Flashlight battery is dead. Turn it off for a bit to let it recharge.',3);return;}flashOn=!flashOn;if(!playSfx('flashOn',.8,flashOn?1:.85))tone(flashOn?900:600,flashOn?900:600,.04,'square',.03);}});
-function updateLockAndFlash(){const lk=document.pointerLockElement===canvas;if(lk&&!fpLockWanted())document.exitPointerLock();
+function updateLockAndFlash(){
+  // nights are first person only
+  {const fp=clk.night&&G.active&&me&&!BP.on&&!SEAT.on&&!MONT.on;if(fp){G.distT=0;updateLockAndFlash.was=true;}else if(updateLockAndFlash.was&&!clk.night){updateLockAndFlash.was=false;G.distT=6.5;}}const lk=document.pointerLockElement===canvas;if(lk&&!fpLockWanted())document.exitPointerLock();
   const ch=$('crosshair');if(ch)ch.style.display=lk?'block':'none';
   for(const sp of STAGE_SPOTS)if(sp.light){const fl=clk.night&&Math.random()<.015?.2:1;sp.light.intensity=clk.night?(N2.out?0:(act2()?.9:7)*fl):40;}
   const now=performance.now(),bdt=Math.min(.1,(now-(BATT.last||now))/1000);BATT.last=now;

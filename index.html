@@ -1293,6 +1293,7 @@ function setNight(n){clk.night=n;lightMul=n?(act2()?.02:.13):1;const U=sky.mater
   scene.fog.color.setHex(n?0x020308:0xcfe8ff);scene.fog.near=n?5:90;scene.fog.far=n?46:300;
   sun.intensity=n?.06:2.4;sun.color.setHex(n?0x8fa8ff:0xfff2dc);hemi.intensity=n?.04:1.1;hemi.color.setHex(n?0x2a3550:0xe8f4ff);hemi.groundColor.setHex(n?0x0e0e10:0xb9a27a);
   renderer.toneMappingExposure=n?(act2()?.5:.8):1;streetLight.intensity=n?(act2()?3:16):0;
+  if(act2())for(const t of tubes)if(t.steady){t.l.intensity=14*(n?lightMul:1);t.m.material.color.setHex(n?0x1a1a18:0xf4f7e8);}
   if(n&&act2()){sun.intensity=.004;hemi.intensity=.003;scene.fog.color.setHex(0x000000);scene.fog.near=1.5;scene.fog.far=19;U.top.value.setHex(0x000000);U.bottom.value.setHex(0x010101);}streetBulb.material.color.setHex(n?0xffc070:0x332211);
   scene.traverse(o=>{if(o.isPointLight&&!o.userData.noDim&&!tubes.some(t=>t.l===o)){if(o.userData.base==null)o.userData.base=o.intensity;o.intensity=o.userData.base*lightMul;}});}
 function hudClock(){$('clock').textContent=(clk.night?'NIGHT ':'DAY ')+clk.day+' · '+fmtTime(clk.min)+(!clk.night&&clk.min>=21*60?' · CLOSED':'');}
@@ -4119,12 +4120,18 @@ canvas.addEventListener('mousedown',e=>{if(!SEAT.on){if(e.button===0&&fpLockWant
 addEventListener('mouseup',e=>{if(e.button===0)SEAT.ldrag=false;});
 function fpLockWanted(){return !!(G.active&&me&&alive&&G.dist<.35&&G.distT<.35&&!uiBusy()&&!BP.on&&!SEAT.on);}
 // first-person flashlight at night
-const FLASH=new THREE.SpotLight(0xfff1d6,0,20,.42,.55,1.3);FLASH.userData.noDim=true;scene.add(FLASH,FLASH.target);let flashOn=true;
-addEventListener('keydown',e=>{if(e.code==='KeyT'&&G.active&&!uiBusy()&&clk.night){flashOn=!flashOn;tone(flashOn?900:600,flashOn?900:600,.04,'square',.03);}});
+const FLASH=new THREE.SpotLight(0xfff1d6,0,20,.42,.55,1.3);FLASH.userData.noDim=true;scene.add(FLASH,FLASH.target);let flashOn=true;const BATT={v:100,last:0};{const e=document.createElement('div');e.id='batt';e.style.cssText='position:fixed;left:12px;bottom:12px;z-index:15;font:bold 13px Consolas,monospace;color:#fff;background:rgba(0,0,0,.55);padding:5px 9px;border-radius:6px;display:none';document.body.appendChild(e);}
+addEventListener('keydown',e=>{if(e.code==='KeyT'&&G.active&&!uiBusy()&&clk.night){if(!flashOn&&BATT.v<=0){toast2('batt','🔋 Flashlight battery is dead. Turn it off for a bit to let it recharge.',3);return;}flashOn=!flashOn;tone(flashOn?900:600,flashOn?900:600,.04,'square',.03);}});
 function updateLockAndFlash(){const lk=document.pointerLockElement===canvas;if(lk&&!fpLockWanted())document.exitPointerLock();
   const ch=$('crosshair');if(ch)ch.style.display=lk?'block':'none';
   for(const sp of STAGE_SPOTS)if(sp.light){const fl=clk.night&&Math.random()<.015?.2:1;sp.light.intensity=clk.night?(N2.out?0:(act2()?.9:7)*fl):40;}
-  const on=clk.night&&flashOn&&me&&alive&&!SEAT.on&&!BP.on&&!camMode&&!N2.scare;FLASH.intensity=on?(act2()?18:N2.out?14:10):0;
+  const now=performance.now(),bdt=Math.min(.1,(now-(BATT.last||now))/1000);BATT.last=now;
+  let on=clk.night&&flashOn&&me&&alive&&!SEAT.on&&!BP.on&&!camMode&&!N2.scare;
+  // the flashlight runs on a battery: ~80 s of light, recharges at a third of that speed while it's off
+  if(on){BATT.v=Math.max(0,BATT.v-bdt*1.25);if(BATT.v<=0){flashOn=false;on=false;tone(500,200,.2,'square',.04);toast2('batt','🔋 Flashlight battery died. Turn it off to recharge.',3);}}
+  else if(clk.night)BATT.v=Math.min(100,BATT.v+bdt*.42);else BATT.v=100;
+  const flick=on&&BATT.v<15&&Math.random()<.12?.25:1;FLASH.intensity=on?(act2()?18:N2.out?14:10)*flick*(.55+.45*Math.min(1,BATT.v/40)):0;
+  {const b=$('batt');if(b){const show=clk.night&&G.active;b.style.display=show?'block':'none';if(show){const n=Math.ceil(BATT.v/10),t='🔦 '+'▮'.repeat(n)+'▯'.repeat(10-n)+' '+Math.round(BATT.v)+'%';if(b.textContent!==t)b.textContent=t;b.style.color=BATT.v<20?'#ff6b6b':'#fff';}}}
   if(on){const d=new V3();camera.getWorldDirection(d);FLASH.position.copy(camera.position).addScaledVector(d,.2);FLASH.position.y-=.12;FLASH.target.position.copy(camera.position).addScaledVector(d,6);}}
 const inSeatRect=(x,y)=>SEAT.rect&&x>=SEAT.rect.l&&x<=SEAT.rect.r&&y>=SEAT.rect.t&&y<=SEAT.rect.b;
 function seatMouse(){const R=SEAT.rect;if(!R||!inSeatRect(mouse.px,mouse.py))return {x:9,y:9};return {x:(mouse.px-R.l)/(R.r-R.l)*2-1,y:-((mouse.py-R.t)/(R.b-R.t)*2-1)};}

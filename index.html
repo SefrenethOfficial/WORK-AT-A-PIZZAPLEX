@@ -828,7 +828,7 @@ function updateHum(){if(!humGain)return;let v=0;if(camMode)v=1.7;else if(termOpe
 $('playBtn').addEventListener('click',()=>setTimeout(loadSfx,50));
 function setCam(i){const nc=ACT.two?CAMS.length:9;camIdx=(i+nc)%nc;camT=0;staticT=.25;$('camName').textContent=`CAM ${camIdx+1} — ${CAMS[camIdx][0]}`;
   document.querySelectorAll('#camBtns button').forEach((b,j)=>b.classList.toggle('on',j===camIdx));if(!playSfx('blip',.9))tone(1800,1200,.04,'square',.02);noise(.18,2500,.5,.08);}
-function openCams(){if(camMode)return;camMode=true;$('camHint').innerHTML='1–9 or ← → to switch · <b>E</b> / <b>Esc</b> / right-click to log off'+(shockReady?' · <b style="color:#9fe8ff">⚡ click a person to shock them</b>':'');$('cams').classList.remove('hidden');$('prompt').innerHTML='';canvas.style.filter='saturate(.25) contrast(1.2) brightness(1.1) sepia(.2) hue-rotate(50deg)';
+function openCams(){if(camMode)return;camMode=true;$('camHint').innerHTML='1–9 or ← → to switch · hold <b>F</b> for the camera light (drains fast) · <b>E</b> / <b>Esc</b> / right-click to log off'+(shockReady?' · <b style="color:#9fe8ff">⚡ click a person to shock them</b>':'');$('cams').classList.remove('hidden');$('prompt').innerHTML='';canvas.style.filter='saturate(.25) contrast(1.2) brightness(1.1) sepia(.2) hue-rotate(50deg)';
   for(const k in keys)keys[k]=false;setCam(camIdx);}
 function closeCams(back){if(!camMode)return;camMode=false;$('cams').classList.add('hidden');canvas.style.filter='';if(back===false){playSfx('blip',.7,.75);}else openTerm();}
 addEventListener('keydown',e=>{if(!camMode)return;if(/^Digit[1-9]$/.test(e.code))setCam(+e.code.slice(5)-1);if(e.code==='Digit0'&&ACT.two)setCam(9);if(e.code==='ArrowRight')setCam(camIdx+1);if(e.code==='ArrowLeft')setCam(camIdx-1);});
@@ -3711,7 +3711,18 @@ function camLure(){if(!camMode||!powerNight()||N2.out)return;const tg=CAMS[camId
   $('n2wind').onmousedown=()=>N2.winding=true;addEventListener('mouseup',()=>N2.winding=false);
   addEventListener('keydown',e=>{if(e.repeat||!ACT.two)return;if(e.code==='KeyQ'&&(camMode||(G.active&&!uiBusy())))toggleDoor();if(!camMode)return;if(e.code==='KeyZ')camZap();if(e.code==='KeyL')camLure();if(e.code==='KeyW')N2.winding=true;});
   addEventListener('keyup',e=>{if(e.code==='KeyW')N2.winding=false;});}
-function hud2(){const on=powerNight();$('n2').classList.toggle('hidden',!on);$('n2').classList.toggle('cam',camMode);$('n2btns').style.display=on?'flex':'none';if(!on)return;
+// camera light: hold F on the cameras at night to light up the room, eats power (or the flashlight battery) fast
+const CAMLIGHT=new THREE.SpotLight(0xf4f8ff,0,30,.55,.4,1.1);CAMLIGHT.userData.noDim=true;scene.add(CAMLIGHT,CAMLIGHT.target);let camLightHeld=false,camLightLast=0;
+addEventListener('keydown',e=>{if(e.code==='KeyF'&&camMode)camLightHeld=true;});addEventListener('keyup',e=>{if(e.code==='KeyF')camLightHeld=false;});
+addEventListener('blur',()=>camLightHeld=false);
+function updateCamLight(){const now=performance.now(),dt=Math.min(.1,(now-(camLightLast||now))/1000);camLightLast=now;
+  let on=camMode&&camLightHeld&&clk.night&&!N2.out;
+  if(on){if(powerNight()){N2.power=Math.max(0,N2.power-dt*7);if(N2.power<=0){on=false;camLightHeld=false;}}
+    else{BATT.v=Math.max(0,BATT.v-dt*14);if(BATT.v<=0){on=false;camLightHeld=false;toast2('camlight','🔋 Out of battery for the camera light.',3);}}}
+  CAMLIGHT.intensity=on?(Math.random()<.04?12:40):0;
+  if(on){const [n,p,tg]=CAMS[camIdx];CAMLIGHT.position.set(p[0],p[1]-.2,p[2]);const d=new V3();secCam.getWorldDirection(d);CAMLIGHT.target.position.copy(secCam.position).addScaledVector(d,10);
+    if(!updateCamLight.hum||now-updateCamLight.hum>900){updateCamLight.hum=now;tone(120,120,.9,'sawtooth',.012);}}}
+function hud2(){updateCamLight();const on=powerNight();$('n2').classList.toggle('hidden',!on);$('n2').classList.toggle('cam',camMode);$('n2btns').style.display=on?'flex':'none';if(!on)return;
   const mayor=clk.day>=9&&stageAnims.some(a=>aid(a)==='a_mayor');$('n2wind').style.display=mayor?'':'none';$('n2lure').style.display=clk.day>=8&&stageAnims.some(a=>aid(a)==='a_duck')?'':'none';$('n2zap').style.display=clk.day>=8?'':'none';
   const use=1+(camMode?1:0)+(N2.door?2:0);
   $('n2').innerHTML=`<span>POWER ${Math.ceil(N2.power)}%<span class="bar ${N2.power<25?'low':''}"><i style="width:${N2.power}%"></i></span></span><span>USE ${'▮'.repeat(use)}${'▯'.repeat(4-use)}</span><span>DOOR ${N2.door?'<b style="color:#ff6b6b">SHUT</b>':'OPEN'}</span>${mayor?`<span>🎵<span class="bar ${N2.music<30?'low':''}"><i style="width:${N2.music}%"></i></span></span>`:''}<span>⛽ ${ACT.fuel||0}</span>`;}

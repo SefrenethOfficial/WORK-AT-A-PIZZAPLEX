@@ -1156,7 +1156,7 @@ function takeOrder(p){if(p.state!=='atDesk')return;if(orders.length>=maxOrders()
   const hw=stageAnims.length&&Math.random()<.65?WAITS.filter(w=>w.face&&!w.who):[];const w=hw.length?pick(hw):WAITS.find(w=>!w.who&&!w.face)||WAITS.find(w=>!w.who)||WAITS[0];w.who=p;p.wait=w;p.state='waiting';goTo(p,[[p.pos.x,6.4],[w.x,6.4],[w.x,w.z]],w.face??Math.PI);}
 function receive(p,bx){if(p.cultist){bx.heldBy=p;p.carry=bx;startRampage(p);return;}const o=orders.find(o=>o.id===p.order);bx.heldBy=p;p.carry=bx;
   if(o&&p.creepy){o.status='DONE';o.doneT=3;drawScreens();toast('"...thank you. I\'ll be seeing you."');}
-  else if(o){o.status='DONE';o.doneT=3;const tip=Math.max(0,6-Math.floor(o.t/30))+Math.floor(appeal()/5);addMoney(10+tip);toast(p.name.split(' ')[0]+' paid $'+(10+tip)+(tip?' (incl. $'+tip+' tip)':''));cash();drawScreens();}
+  else if(o){o.status='DONE';o.doneT=3;const tip=Math.max(0,6-Math.floor(o.t/30))+Math.floor(appeal()/5);ach('order_up');addMoney(10+tip);toast(p.name.split(' ')[0]+' paid $'+(10+tip)+(tip?' (incl. $'+tip+' tip)':''));cash();drawScreens();}
   customerLeaves(p,false);}
 function customerLeaves(p,angry){const s=deskSlot(p);if(s)s.who=null;if(p.wait){if(p.wait.who===p)p.wait.who=null;p.wait=null;}
   if(angry){const o=orders.find(o=>o.id===p.order);if(o&&o.status!=='DONE'){orders.splice(orders.indexOf(o),1);drawScreens();}toast(p.name.split(' ')[0]+' got tired of waiting and left!');}
@@ -1173,7 +1173,7 @@ function addMoney(v){money+=v;$('money').textContent='$'+money;$('money').style.
 const ENTRY=[[14.8,-9.8],[14.8,-2.2]];
 const ROUTE={cashier:[[4.8,-1.2],[4.8,1.5],[3.75,2.8]],cook:[[4.3,-2.6]],boxer:[[4.8,-1.2],[4.8,1.2],[-1.2,1],[-3,1],[-3,3.75],[-8.2,3.75],[-8.2,2.4]]};
 const FACE={cashier:0,cook:Math.PI,boxer:Math.PI/2};
-function hire(role){if(staffOf(role))return;if(clk.night){toast('Hiring opens in the morning');return;}const f=ROLES[role].fee;if(money<f){toast("You can't afford the hiring fee");return;}addMoney(-f);
+function hire(role){if(staffOf(role))return;if(clk.night){toast('Hiring opens in the morning');return;}const f=ROLES[role].fee;if(money<f){toast("You can't afford the hiring fee");return;}addMoney(-f);ach('hiring');
   const p=spawnNPC(applicants[role],false,14.8,-10.2,role);p.state='commute';goTo(p,[...ENTRY,...ROUTE[role]],FACE[role]);staff.push(p);
   toast(p.name+' was hired as your '+role+'!');delete applicants[role];rollApplicants();}
 function fire(p,why){staff.splice(staff.indexOf(p),1);if(p.dough&&items.includes(p.dough)){p.dough.heldBy=null;}if(p.order){const o=orders.find(o=>o.id===p.order);if(o)o.claimed=false;}
@@ -1230,7 +1230,8 @@ function renderTerm(){const o=$('term');const funds=`FUNDS: <b style="color:${mo
   if(termPage==='main')o.innerHTML=`<div class="win"><h1>PIZZAPLEX OS v0.1</h1><div class="sub">${funds} · ${clk.night?'NIGHT':'DAY'} ${clk.day} · ${fmtTime(clk.min)} · STAFF: ${staff.length}/3 · ORDERS: ${orders.length} · APPEAL: ${appeal()}</div>
     <button data-a="cams">[1] SECURITY CAMERAS</button><button data-a="hire">[2] HIRE STAFF</button>
     <button data-a="bp" ${clk.night&&clk.day>=2?'':'disabled'}>[3] BLUEPRINT MODE <span class="k">${clk.night&&clk.day>=2?'(build attractions, walls, floors)':clk.night?'(unlocks on night 2)':'(night only)'}</span></button>
-    <button data-a="shift">[4] COMPLETE SHIFT <span class="k">${clk.night?'(go home, start the next day)':'(close up, start the night)'}</span></button><button data-a="arcade">[5] ARCADE <span class="k">(2 games)</span></button><button data-a="off">[6] LOG OFF</button></div>`;
+    <button data-a="shift">[4] COMPLETE SHIFT <span class="k">${clk.night?'(go home, start the next day)':'(close up, start the night)'}</span></button><button data-a="arcade">[5] ARCADE <span class="k">(2 games)</span></button><button data-a="ach">[7] ACHIEVEMENTS <span class="k">(${Object.keys(ACH.got).length}/${ACH_LIST.length})</span></button><button data-a="off">[6] LOG OFF</button></div>`;
+  else if(termPage==='ach')o.innerHTML=achPage();
   else if(termPage==='arcade')o.innerHTML=`<div class="win"><h1>ARCADE</h1><div class="sub">${funds} · the boss is definitely not watching</div>
     <button data-a="mg">[1] 240 BITS PER MILE <span class="k">(one song, 1:20 · best ${MG.best})</span></button><button data-a="got">[2] GOD OF TREE <span class="k">(by Sefreneth)</span></button><button data-a="back">[ BACK ]</button></div>`;
   else o.innerHTML=`<div class="win"><h1>HIRE STAFF</h1><div class="sub">${funds} · wages are taken every minute · if you can't pay, they quit</div>
@@ -1239,11 +1240,11 @@ function renderTerm(){const o=$('term');const funds=`FUNDS: <b style="color:${mo
       <td>${s?`<button data-fire="${r}">FIRE</button>`:`<button data-hire="${r}" ${money<R.fee?'disabled':''}>HIRE</button>`}</td></tr>`;}).join('')}</table>
     <button data-a="back">[ BACK ]</button></div>`;
   o.querySelectorAll('button').forEach(b=>b.onclick=()=>{playSfx('click',.6)||playSfx('blip',.7)||blip(900,.03);const a=b.dataset.a;
-    if(a==='cams'){closeTerm(true);openCams();}else if(a==='hire'){termPage='hire';renderTerm();}else if(a==='back'){termPage='main';renderTerm();}else if(a==='off')closeTerm();else if(a==='mg')openMG();else if(a==='got')openGOT();else if(a==='arcade'){termPage='arcade';renderTerm();}else if(a==='shift')completeShift();else if(a==='bp')openBP();
+    if(a==='cams'){closeTerm(true);openCams();}else if(a==='hire'){termPage='hire';renderTerm();}else if(a==='back'){termPage='main';renderTerm();}else if(a==='off')closeTerm();else if(a==='mg')openMG();else if(a==='got')openGOT();else if(a==='arcade'){termPage='arcade';renderTerm();}else if(a==='ach'){termPage='ach';renderTerm();}else if(a==='shift')completeShift();else if(a==='bp')openBP();
     else if(b.dataset.hire){hire(b.dataset.hire);renderTerm();}else if(b.dataset.fire){fire(staffOf(b.dataset.fire));renderTerm();}});}
 function openTerm(){termOpen=true;termPage='main';for(const k in keys)keys[k]=false;$('prompt').innerHTML='';renderTerm();$('term').classList.remove('hidden');playSfx('blip',.8);}
 function closeTerm(quiet){termOpen=false;$('term').classList.add('hidden');if(!quiet)playSfx('blip',.6,.75);}
-addEventListener('keydown',e=>{if(!termOpen)return;if(termPage==='arcade'&&!MG.on&&!GOT.on){if(e.code==='Digit1'){openMG();return;}if(e.code==='Digit2'){openGOT();return;}}if(termPage==='main'&&!MG.on&&!GOT.on){if(e.code==='Digit5'){termPage='arcade';renderTerm();return;}if(e.code==='Digit6'){closeTerm();return;}if(e.code==='Digit1'){closeTerm(true);openCams();}if(e.code==='Digit2'){termPage='hire';renderTerm();}if(e.code==='Digit3')openBP();if(e.code==='Digit4')completeShift();if(e.code==='Digit5')closeTerm();}});
+addEventListener('keydown',e=>{if(!termOpen)return;if(termPage==='arcade'&&!MG.on&&!GOT.on){if(e.code==='Digit1'){openMG();return;}if(e.code==='Digit2'){openGOT();return;}}if(termPage==='main'&&!MG.on&&!GOT.on){if(e.code==='Digit5'){termPage='arcade';renderTerm();return;}if(e.code==='Digit7'){termPage='ach';renderTerm();return;}if(e.code==='Digit6'){closeTerm();return;}if(e.code==='Digit1'){closeTerm(true);openCams();}if(e.code==='Digit2'){termPage='hire';renderTerm();}if(e.code==='Digit3')openBP();if(e.code==='Digit4')completeShift();if(e.code==='Digit5')closeTerm();}});
 const uiBusy=()=>camMode||termOpen||BP.on||!!dlg||MONT.on||MG.on||GOT.on;
 
 // ---------------------------------------------------------------- the clock, day/night (only changes when you Complete Shift), the front door lock, the night-1 tutorial
@@ -1273,7 +1274,7 @@ function hudClock(){$('clock').textContent=(clk.night?'NIGHT ':'DAY ')+clk.day+'
 // staff go home at night and come back in the morning
 function staffHome(){for(const s of staff){removeNPC(s);s.away=true;s.carry=null;s.dough=null;}}
 function staffBack(){for(const s of staff){s.away=false;s.pos.set(14.8,0,-10.2);s.vel.set(0,0,0);s.state='commute';s.work=null;s.t=0;scene.add(s.mesh);people.push(s);npcs.push(s);goTo(s,[...ENTRY,...ROUTE[s.role]],FACE[s.role]);}}
-function completeShift(){if(shiftBusy)return;if(powerNight()&&clk.min<6*60-1){closeTerm(true);toast('You can\'t leave yet. Survive until 6 AM.');return;}if(!clk.night&&clk.day===5&&!ACT.two){if(clk.min<21*60){closeTerm(true);toast('Not today. You have to SURVIVE until 9:00 PM.');return;}startFinale();return;}
+function completeShift(){if(shiftBusy)return;if(clk.night&&clk.day===1&&!ACT.two&&doorLocked)ach('first_shift');if(clk.night&&ACT.two&&clk.day>=7&&N2.hadOut&&clk.min>=6*60-1)ach('lights');if(powerNight()&&clk.min<6*60-1){closeTerm(true);toast('You can\'t leave yet. Survive until 6 AM.');return;}if(!clk.night&&clk.day===5&&!ACT.two){if(clk.min<21*60){closeTerm(true);toast('Not today. You have to SURVIVE until 9:00 PM.');return;}startFinale();return;}
   if(clk.night){if(!doorLocked){toast("Lock the front door first!");return;}if(clk.day===1&&tut&&tut<6){toast("You're not done yet...");return;}}
   shiftBusy=true;closeTerm(true);if(camMode)closeCams(false);if(MG.on)closeMG();if(GOT.on)closeGOT();shiftEndAnim(clk.night,()=>{const bill=[];if(ACT.two&&ACT.loan&&clk.night&&clk.day>=7){const L=Math.min(120,25+15*(clk.day-7));addMoney(-L);bill.push('town loan -$'+L);}const pn=repairPanes();if(pn){addMoney(-8*pn);bill.push('glass repairs -$'+(8*pn));}if(fires.length){const c=fires.length*5;addMoney(-c);for(const f of [...fires])killFire(f,true);bill.push('fire department -$'+c);}
     storyShift(!clk.night);if(!clk.night&&clk.day>=4&&!ACT.two)ACT.arsonT=rand(12,25);if(ACT.water){bill.push('water bill -$'+ACT.water*2);addMoney(-ACT.water*2);ACT.water=0;}
@@ -1302,7 +1303,7 @@ function cookStep(){const o=orders.find(o=>o.id===creep.order);if(!o)return '';
   if(!s.pep)return tool&&tool.kind==='pep'?'Click the pizza to add pepperoni.':'Click the PEPPERONI tray, then click the pizza.';
   if(tool)return 'Press E to put the '+TOPS[tool.kind]+' down.';
   return held===best?'Click the conveyor next to the table to put the pizza on it.':'Click the pizza to pick it up, then click the conveyor to send it to the oven room.';}
-function updateShift(dt){if(BP.on&&powerNight())dt=0;clk.min=Math.min(clk.min+dt,clk.night?6*60-1:24*60-1);if(Math.floor(clk.min)!==updateShift.m){updateShift.m=Math.floor(clk.min);hudClock();}
+function updateShift(dt){if(BP.on&&powerNight())dt=0;if(!ACT.two&&!clk.night&&clk.day===5)dt*=2;clk.min=Math.min(clk.min+dt,clk.night?6*60-1:24*60-1);if(Math.floor(clk.min)!==updateShift.m){updateShift.m=Math.floor(clk.min);hudClock();}
   if(!clk.night&&clk.min>=21*60&&!updateShift.closedSaid&&clk.day>=1&&!(clk.day===5&&!ACT.two)){updateShift.closedSaid=clk.day;toast("It's 9 PM, closing time. Complete Shift on the office PC.");}
   if(!clk.night&&updateShift.closedSaid&&updateShift.closedSaid!==clk.day)updateShift.closedSaid=0;
   if(!tut||tut>=6)return;tutT+=dt;
@@ -1485,7 +1486,7 @@ function bpClick(e){if(e.button===2){if(BP.sel){BP.sel=null;makeGhost();renderBP
   if(d.paint){BP.paint=true;commitPaint();return;}
   const p=bpMouse();if(!p)return;
   if(d.tile){const [x,z]=bpSnap(d,p);if(placeOk(d,x,z,0)&&placeBuild(d,x,z,0)){inv[d.id]--;renderBP();}BP.paint=true;return;}
-  if(d.lot){const [x,z]=bpSnap(d,p);if(!placeOk(d,x,z,BP.rot)){toast('Lot defences go on the parking lot, not on top of something');blip(150,.06);return;}if(placeBuild(d,x,z,BP.rot)){inv[d.id]--;tone(500,700,.08,'square',.03);makeGhost();renderBP();}return;}
+  if(d.lot){const [x,z]=bpSnap(d,p);if(!placeOk(d,x,z,BP.rot)){toast('Lot defences go on the parking lot, not on top of something');blip(150,.06);return;}if(placeBuild(d,x,z,BP.rot)){inv[d.id]--;achProg('decor');tone(500,700,.08,'square',.03);makeGhost();renderBP();}return;}
   const si=nearSlot(p);if(si<0){toast('Attractions go in the yellow spots');blip(150,.06);return;}const s=SLOTS[si];
   if(!placeOk(d,s.x,s.z,s.rot)){toast('Something is in the way');blip(150,.06);return;}if(placeBuild(d,s.x,s.z,s.rot,si)){inv[d.id]--;tone(500,700,.08,'square',.03);makeGhost();renderBP();}}
 // painting walls
@@ -1651,8 +1652,8 @@ const fireCore=new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opac
 function igniteFire(x,z,str=.3,y){if(fires.length>=36||(!fireFree&&!insideShop(x,z)))return null;if(fires.some(f=>Math.hypot(f.x-x,f.z-z)<.55))return null;
   const gy=y!=null?y:groundAt(x,z,2.2,.05);const g=new THREE.Group();g.position.set(x,gy,z);scene.add(g);
   for(let i=0;i<4;i++){const c=new THREE.Mesh(flameGeo,i?fireM:fireCore);c.position.set(rand(-.18,.18),0,rand(-.18,.18));c.scale.setScalar(i?1:.6);g.add(c);}
-  const f={x,y:gy,z,str,life:rand(70,110),g,spreadT:rand(2.5,5),t:0,out:!insideShop(x,z)};fires.push(f);return f;}
-function killFire(f,quiet){const i=fires.indexOf(f);if(i<0)return;fires.splice(i,1);scene.remove(f.g);if(!quiet)puff(new V3(f.x,f.y+.4,f.z),0x9a9a9a);
+  const f={x,y:gy,z,str,life:rand(70,110),g,spreadT:rand(2.5,5),t:0,out:!insideShop(x,z)};fires.push(f);if(!f.out&&!ACT.two&&!clk.night&&clk.day===5)D5.fireIn=true;return f;}
+function killFire(f,quiet){const i=fires.indexOf(f);if(i<0)return;if(extSpray&&!quiet)achProg('fire');fires.splice(i,1);scene.remove(f.g);if(!quiet)puff(new V3(f.x,f.y+.4,f.z),0x9a9a9a);
   const d=new THREE.Mesh(new THREE.CircleGeometry(rand(.35,.55),14),new THREE.MeshBasicMaterial({color:0x14100c,transparent:true,opacity:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}));
   d.rotation.x=-Math.PI/2;d.position.set(f.x,f.y+.013,f.z);scene.add(d);decals.push(d);}
 function greaseCheck(it){if(it.type!=='pizza')return;grease++;if(Math.random()<Math.min(.45,grease*.03*ACT.greaseMul)){grease=0;igniteFire(rand(-5.6,-3),-3.5,.6,BELT_Y);
@@ -1705,7 +1706,7 @@ const RAT_HOLE=new V3(-13.6,0,-15.5);
 let ratT=45;
 function spawnRat(){const g=ratMesh();g.position.copy(RAT_HOLE);scene.add(g);const r={g,pos:RAT_HOLE.clone(),path:[],state:'seek',t:0,repT:0,target:null,carry:null,face:0,flee:0};g.traverse(o=>o.userData.rat=r);rats.push(r);odd(15);{const n=performance.now();if(sfxBuf.ratyell&&n>(spawnRat.y||0)){spawnRat.y=n+45000;playSfx('ratyell',.8);}else squeak();}return r;}
 function ratGo(r,x,z){const p=navPath(r.pos.x,r.pos.z,x,z);r.path=(p||[[x,z]]).map(q=>new V3(q[0],0,q[1]));}
-function killRat(r,from,burnt){const i=rats.indexOf(r);if(i<0)return;rats.splice(i,1);scene.remove(r.g);if(r.carry){r.carry.heldBy=null;r.carry.sleep=false;r.carry=null;}
+function killRat(r,from,burnt){const i=rats.indexOf(r);if(i<0)return;achProg('rats');rats.splice(i,1);scene.remove(r.g);if(r.carry){r.carry.heldBy=null;r.carry.sleep=false;r.carry=null;}
   const d=new Item('rat',r.pos.x,r.pos.y+.1,r.pos.z);if(burnt){d.s.cook=7;d.build();}if(from){const dir=r.pos.clone().sub(from).setY(0).normalize();d.vel.set(dir.x*5,3,dir.z*5);}
   if(!burnt){bloodSplat(r.pos.x,groundAt(r.pos.x,r.pos.z,r.pos.y+.3,.05),r.pos.z,rand(.15,.28));bleed(r.pos.clone().add(new V3(0,.1,0)),12,2);squelch();}squeak(true);}
 const RAT_FOOD=['dough','pizza','meat'];
@@ -2969,7 +2970,7 @@ const ARSON_SPOTS=[ // where they stand outside, what they target
   {x:10,z:13.4,kind:'window',pane:p=>p.x0===8&&p.z0===D+.15,land:[10,9.2]},
   {x:-13.2,z:13.4,kind:'board',land:[-13.2,10.4]},
   {x:4.9,z:13.3,kind:'door',land:[4,11]}];
-function spawnArsonist(){odd(30);if((ACT.two&&!ACT.fastArson)||arsonists.filter(q=>!q.bomber&&!q.bandit&&!q.robber).length>=4)return null;
+function spawnArsonist(){odd(30);if((ACT.two&&!ACT.fastArson)||arsonists.filter(q=>!q.bomber&&!q.bandit&&!q.robber).length>=(!ACT.two&&clk.day===5?6:4))return null;
   const p=spawnNPC('Hooded figure','arson',RIVAL_DOOR[0]+rand(-1,1),RIVAL_DOOR[1],'arson');p.arson=true;p.state='cross';arsonists.push(p);if(ACT.two){p.fast=true;p.run=true;p.name='Sprinter';}
   const sp=pick(ARSON_SPOTS);p.spot=sp;goTo(p,[[sp.x*.5,35],[sp.x,20],[sp.x,sp.z]],Math.PI);
   // gas can + bottle
@@ -2982,7 +2983,7 @@ function spawnArsonist(){odd(30);if((ACT.two&&!ACT.fastArson)||arsonists.filter(
   return p;}
 function sting(){odd(35);tone(196,185,.6,'sawtooth',.04);setTimeout(()=>tone(185,174,.8,'sawtooth',.04),350);}
 function removeArsonist(p){const i=arsonists.indexOf(p);if(i>=0)arsonists.splice(i,1);if(npcs.includes(p))removeNPC(p);}
-function killArsonist(p,point,dir){if(p.bandit||p.robber){killFoe(p,point,dir);return;}if(p.bomber){killBomber(p,point,dir);return;}if(p.dead)return;const lit=p.state==='light';killNPC(p,point,dir);addMoney(20);cash();toast('Arsonist down. The police pay a $20 bounty.');
+function killArsonist(p,point,dir){trickShotCheck(p,point);if(p.bandit||p.robber){killFoe(p,point,dir);return;}if(p.bomber){killBomber(p,point,dir);return;}if(p.dead)return;const lit=p.state==='light';killNPC(p,point,dir);addMoney(20);cash();toast('Arsonist down. The police pay a $20 bounty.');
   if(lit){if(p.bottle){p.bottle.parent&&p.bottle.parent.remove(p.bottle);}fireAnywhere(()=>{for(let k=0;k<3;k++)igniteFire(p.pos.x+rand(-.8,.8),p.pos.z+rand(-.8,.8),.6);});toast('He dropped the lit bottle!');}
   const i=arsonists.indexOf(p);if(i>=0)arsonists.splice(i,1);setTimeout(()=>{if(npcs.includes(p))removeNPC(p);},20000);}
 function canBurst(p){if(!p.can)return;const w=new V3();p.can.getWorldPosition(w);p.can.parent.remove(p.can);p.can=null;fireAnywhere(()=>{for(let k=0;k<4;k++)igniteFire(w.x+rand(-1,1),w.z+rand(-1,1),.8);});explode(w,null);}
@@ -3007,7 +3008,7 @@ function updateMolotovs(dt){for(let i=molotovs.length-1;i>=0;i--){const q=moloto
     toast('🔥 A firebomb came through the '+(q.sp.kind==='door'?'front door':'window')+'!');}}}
 function updateStory(dt,t){updateDay5(dt);updateRush(dt);updateAct2Hard(dt,t);updateLotThreats(dt,t);updateTown(dt,t);updateServe(dt,t);updateCarry(dt,t);updateChaos3(dt,t);gunCD.t=Math.max(0,gunCD.t-dt);updateMolotovs(dt);for(const p of arsonists)if(p.state!=='light'&&p.mesh.userData.rArm)p.mesh.userData.rArm.rotation.x=lerp(p.mesh.userData.rArm.rotation.x,0,.1);
   if(!ACT.two&&ACT.gunGiven&&(tut===0||tut>=6)&&!MONT.on){
-    if(!clk.night&&shopOpen()){ACT.arsonT-=dt;if(ACT.arsonT<=0){ACT.arsonT=clk.day>=5?(clk.min>=20*60?rand(8,14):rand(18,32)):rand(28,48);spawnArsonist();if(clk.day>=5&&Math.random()<.35)setTimeout(()=>spawnArsonist(),3000);}}
+    if(!clk.night&&shopOpen()){ACT.arsonT-=dt;if(ACT.arsonT<=0){ACT.arsonT=clk.day>=5?(clk.min>=20*60?rand(5,9):rand(9,16)):rand(28,48);spawnArsonist();if(clk.day>=5&&Math.random()<.6)setTimeout(()=>spawnArsonist(),2500);}}
     if(clk.night&&clk.day>=5&&doorLocked&&!ACT.arsonNightDone){ACT.arsonT-=dt;if(ACT.arsonT<=0){ACT.arsonNightDone=true;spawnArsonist();}}}
   updateSprinklers(dt,t);updateAnimatronics(dt,t);}
 
@@ -3066,7 +3067,7 @@ function react(p,it,s,o){dropOrder(p);{const room=roomOf(p.pos.x,p.pos.z);if(roo
   addMoney(10);cash();say(p,'"Close enough." (paid $10)');leave();}
 // reactions
 function headFire(p){const u=p.mesh.userData;const g=new THREE.Group();g.position.y=.5;u.head.add(g);for(let i=0;i<4;i++){const f=new THREE.Mesh(flameGeo,i?fireM:fireCore);f.scale.setScalar(i?.75:.5);f.position.set(rand(-.1,.1),0,rand(-.1,.1));g.add(f);}
-  p.headFire=g;p.burnT=10;p.igT=1;p.state='burning';p.run=true;p.path=[];scream();say(p,'"AAAAAAH MY HEAD!"');panic(p.pos,9,'🔥 A customer\'s head is on fire! Everyone is running!');}
+  ach('burnt');p.headFire=g;p.burnT=10;p.igT=1;p.state='burning';p.run=true;p.path=[];scream();say(p,'"AAAAAAH MY HEAD!"');panic(p.pos,9,'🔥 A customer\'s head is on fire! Everyone is running!');}
 function putOutHead(p,quiet){if(!p.headFire)return;p.headFire.parent.remove(p.headFire);p.headFire=null;const u=p.mesh.userData;u.head.children.forEach(c=>{if(c.material&&c.material.color&&!Array.isArray(c.material)){c.material=c.material.clone();c.material.color.multiplyScalar(.3);}});
   for(let i=0;i<6;i++)puff(p.pos.clone().add(new V3(rand(-.3,.3),2.2,rand(-.3,.3))),0x777777);if(!quiet)toast('Fire\'s out. They look... crispy.');p.state='waiting';p.run=true;customerLeaves(p,false);}
 function vomit(p){p.state='sick';p.sickT=0;p.path=[];p.vel.set(0,0,0);const u=p.mesh.userData;u.head.children.forEach(c=>{if(c.material&&c.material.color&&!Array.isArray(c.material)){c.material=c.material.clone();c.material.color.lerp(new THREE.Color(0x7fbf3a),.55);}});say(p,'"...urrrgh."');}
@@ -3116,7 +3117,7 @@ function releaseNPC(speed){const n=heldNPC;if(!n)return;heldNPC=null;n.carried=f
 knockDown.later=(n,s)=>setTimeout(()=>{if(!npcs.includes(n)||n.carried||n.dead||!n.down)return;n.down=false;n.knock=0;if(n.leaveAfter||(!n.role&&!n.isCop&&!n.arson)){n.run=true;customerLeaves(n,false);}else repath(n);},s*1000);
 function grindNPC(n){if(!npcs.includes(n))return;const alive=!n.dead;if(heldNPC===n){heldNPC=null;}n.carried=false;dropOrder(n);if(n.role&&staff.includes(n))staff.splice(staff.indexOf(n),1);
   const i=arsonists.indexOf(n);if(i>=0)arsonists.splice(i,1);removeNPC(n);GR.queue+=8;grindBurst(140);if(alive)scream();
-  if(n.bandit){addMoney(15);cash();}toast(n.bandit?'🍕 Bandit disposed of. Crust & Co. won\'t be getting HIM back. +$15 (sausage special tomorrow)':n.arson?'The arsonist went into the grinder. Problem solved?':alive?'Nobody saw that. Probably.':'Into the grinder. It\'s "sausage" now.');
+  if(n.bandit){addMoney(15);cash();ach('sausage');}toast(n.bandit?'🍕 Bandit disposed of. Crust & Co. won\'t be getting HIM back. +$15 (sausage special tomorrow)':n.arson?'The arsonist went into the grinder. Problem solved?':alive?'Nobody saw that. Probably.':'Into the grinder. It\'s "sausage" now.');
   if(alive&&!n.arson&&!n.cultist&&Math.random()<.35)setTimeout(()=>{addMoney(-60);toast('Someone heard screaming. Officer Dale "lost" the report for $60.');},4000);}
 function updateCarry(dt,t){
   // people you are carrying
@@ -3203,7 +3204,7 @@ function updateDay5(dt){const live=day5Live()&&!MONT.on;$('survive').classList.t
   const left=Math.max(0,21*60-clk.min),h=Math.floor(left/60),m=Math.floor(left%60);
   $('survive').innerHTML='SURVIVE UNTIL 9:00 PM<small>'+(left>0?h+'h '+String(m).padStart(2,'0')+'m to go'+(D5.fails?' · attempt '+(D5.fails+1):''):'')+'</small>';
   if(!D5.lastHour&&clk.min>=20*60){D5.lastHour=true;ACT.cult=.6;toast('⚠ LAST HOUR. Crust & Co. is sending everyone they\'ve got.');sting();spawnArsonist();setTimeout(()=>spawnArsonist(),4000);}
-  if(left<=0&&alive&&!shiftBusy&&!dlg){D5.won=true;closeTerm(true);if(camMode)closeCams(false);d5Flash('YOU SURVIVED','DAY 5 · 9:00 PM',2800);if(!playSfx('sixam',.7,1,0,3.4))[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,f,.3,'square',.05),i*140));setTimeout(()=>startFinale(),2900);}}
+  if(left<=0&&alive&&!shiftBusy&&!dlg){D5.won=true;ach('survivor');if(!D5.fireIn)ach('watch');closeTerm(true);if(camMode)closeCams(false);d5Flash('YOU SURVIVED','DAY 5 · 9:00 PM',2800);if(!playSfx('sixam',.7,1,0,3.4))[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,f,.3,'square',.05),i*140));setTimeout(()=>startFinale(),2900);}}
 
 // ---- the end of act 1: the raid, the bulldozer and the rebuild
 function startFinale(){shiftBusy=true;closeTerm(true);if(camMode)closeCams(false);
@@ -3447,7 +3448,7 @@ ANIMS.push({id:'a_mayor2',base:'a_mayor',later:true,name:'Mayor: The Statesman',
   {id:'a_tom2',base:'a_tom',later:true,name:'Tom: The Salesman',price:1500,appeal:90,make:()=>ANI.makeTomSalesman(),desc:'NEW MODEL. A door-to-door cat with a clipboard, a frozen grin and a camera-lens eye that zooms in on customers.'});
 const MAN_DEF={id:'a_man',name:'???',price:0,appeal:0,make:()=>ANI.makeMan(),desc:"He's been with you since the first night."};
 function animAppeal(){return stageAnims.reduce((a,s)=>a+(s.def.appeal||0),0);}
-function placeAnim(def){const sp=STAGE_SPOTS.find(s=>!s.a);if(!sp)return false;const c=def.make();c.g.position.set(sp.x,.6,sp.z);c.g.rotation.y=-Math.PI/2;scene.add(c.g);
+function placeAnim(def){const sp=STAGE_SPOTS.find(s=>!s.a);if(!sp)return false;if(def.id==='a_man')ach('who');setTimeout(()=>{if(STAGE_SPOTS.every(s=>s.a))ach('showtime');},0);const c=def.make();c.g.position.set(sp.x,.6,sp.z);c.g.rotation.y=-Math.PI/2;scene.add(c.g);
   c.g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});const a={def,c,sp,ofs:rand(0,10),blink:rand(1,3),yaw:0,servoT:0,k:1};sp.a=a;stageAnims.push(a);return true;}
 function sellAnim(def){const a=stageAnims.find(s=>s.def===def);if(!a)return;scene.remove(a.c.g);a.sp.a=null;stageAnims.splice(stageAnims.indexOf(a),1);}
 let animNight=0;const _tv=new V3();
@@ -3578,13 +3579,13 @@ function toggleDoor(){if(!ACT.two)return;if(!playerInOffice()&&!camMode){toast('
 function refuel(){if(!ACT.two)return;if(!clk.night){toast('The generator powers the building at night. Fuel cans: Shop → SAFETY.');return;}
   if(!(ACT.fuel>0)){toast('No fuel cans! Buy them in the office PC → Blueprint → Shop → SAFETY.');return;}
   ACT.fuel--;N2.power=Math.min(100,N2.power+35);playSfx('squeeze',.6,.5);noise(.6,300,1,.3);toast('⛽ Generator refuelled: '+Math.round(N2.power)+'% ('+ACT.fuel+' cans left)');if(N2.out)powerBack();}
-function powerOut(){N2.out=true;N2.power=0;setDoor(false,true);if(camMode)closeCams(false);lightMul=0;relight();noise(1.2,80,1,.7);tone(220,40,1.6,'sawtooth',.06);odd(60);
+function powerOut(){N2.out=true;N2.hadOut=true;N2.power=0;setDoor(false,true);if(camMode)closeCams(false);lightMul=0;relight();noise(1.2,80,1,.7);tone(220,40,1.6,'sawtooth',.06);odd(60);
   toast('⚡ POWER OUT. Get to the generator in PARTS & SERVICE, or run.');for(const a of stageAnims)if(a.n&&lethal(a)&&animActive(a)&&a.n.st!=='back'){a.n.st='hunt';a.n.huntT=0;a.n.give=40;}}
 function powerBack(){N2.out=false;setNight(true);relight();toast('Power restored.');}
 function relight(){scene.traverse(o=>{if(o.isLight&&!o.userData.noDim&&!tubes.some(t=>t.l===o)){if(o.userData.base==null)o.userData.base=o.intensity;o.intensity=o.userData.base*lightMul;}});}
 
 // ---- night start / reset
-function beginNight2(){N2.power=100;N2.music=100;N2.lure=null;N2.out=false;N2.scare=null;N2.scareDone=false;setDoor(false,true);for(const a of stageAnims)sendHome(a,true);
+function beginNight2(){N2.hadOut=false;N2.power=100;N2.music=100;N2.lure=null;N2.out=false;N2.scare=null;N2.scareDone=false;setDoor(false,true);for(const a of stageAnims)sendHome(a,true);
   if(clk.day===7)objective('Tonight the building runs on the GENERATOR. Cameras and the office door (Q) use power. Survive until 6 AM. Out of power? Refuel at the generator in PARTS & SERVICE (fuel cans: Shop → SAFETY).');
   else if(clk.day===8)objective('FREE-ROAM MODE is on. Watch the cameras. Close the office door (Q) when something is outside it. LURE pulls Ducky away, ZAP stuns them. Survive until 6 AM.');
   else if(clk.day===9&&stageAnims.some(a=>aid(a)==='a_mayor'))objective('Keep the MAYOR\'S MUSIC BOX wound (hold W on the cameras). If it runs out he comes straight for you.');
@@ -3631,7 +3632,7 @@ function updateAnim2(a,dt){if(!a.n)sendHome(a,true);const n=a.n,g=a.c.g,id=aid(a
         else{n.st='hold';n.w=n.goal==='lure'?rand(6,10):pause2(a);}}break;
     case 'hold':n.w-=dt;if(n.w<=0){if(n.goal==='lure'){let best=0,bd=1e9;ROUTE2.forEach((k,i)=>{const d=Math.hypot(R2[k][0]-g.position.x,R2[k][1]-g.position.z);if(d<bd){bd=d;best=i;}});n.node=best;}else n.node=Math.min((n.node||0)+1,ROUTE2.length-1);
       n.goal=ROUTE2[n.node];walk2(a,...R2[n.goal]);n.st='go';}break;
-    case 'door':n.doorT-=dt;if(N2.door){n.closedT+=dt;if(n.closedT>(id==='a_man'?22:3.5)){sendHome(a);if(id==='a_mayor')N2.music=Math.max(N2.music,60);playSfx('knock',.7,.8);}}
+    case 'door':n.doorT-=dt;if(N2.door){n.closedT+=dt;if(n.closedT>(id==='a_man'?22:3.5)){sendHome(a);achProg('door');if(id==='a_mayor')N2.music=Math.max(N2.music,60);playSfx('knock',.7,.8);}}
       else if(n.doorT<=0){if(playerInOffice())jumpscare(a);else{n.st='hunt';n.huntT=0;n.give=25;}}break;
     case 'rush':if(move2(a,dt,sp*2.4)){n.st='door';n.doorT=2.2;n.closedT=0;}break;
     case 'hunt':n.give-=dt;n.huntT-=dt;if(n.huntT<=0&&me){n.huntT=1;walk2(a,me.pos.x,me.pos.z);}move2(a,dt,sp*1.15);if(n.give<=0)sendHome(a);break;
@@ -3681,7 +3682,7 @@ function updateBomber(p,dt){if(p.dead)return;if(p.knockedT>0){p.knockedT-=dt;ret
 function plantBomb(x,z,fuse){const g=dynamite();g.scale.setScalar(1.7);g.position.set(x,.1,z);g.rotation.y=rand(0,6);scene.add(g);const prox=proxy(.6,.5,.6,x,0,z);station('bomb','Bomb! (click to cut the wire)',prox);
   const b={g,prox,x,z,t:fuse,beep:0};prox.userData.station.bomb=b;bombs.push(b);sting();toast('💣 A bomb was planted outside! Run over and click it to cut the wire before it blows.');return b;}
 function removeBomb(b){scene.remove(b.g);scene.remove(b.prox);const si=stations.indexOf(b.prox.userData.station);if(si>=0)stations.splice(si,1);const i=bombs.indexOf(b);if(i>=0)bombs.splice(i,1);}
-function defuse(b){if(!me||Math.hypot(me.pos.x-b.x,me.pos.z-b.z)>2.4){toast('Get closer to cut the wire.');return;}removeBomb(b);playSfx('click',.8);setTimeout(()=>playSfx('click',.8,.8),120);addMoney(15);cash();toast('✂ Wire cut! Officer Dale pays $15 for every defused bomb.');}
+function defuse(b){if(!me||Math.hypot(me.pos.x-b.x,me.pos.z-b.z)>2.4){toast('Get closer to cut the wire.');return;}removeBomb(b);achProg('wire');playSfx('click',.8);setTimeout(()=>playSfx('click',.8,.8),120);addMoney(15);cash();toast('✂ Wire cut! Officer Dale pays $15 for every defused bomb.');}
 function updateBombs(dt){for(const b of [...bombs]){b.t-=dt;b.beep-=dt;const fast=b.t<5;if(b.beep<=0){b.beep=fast?.25:1;tone(fast?2200:1700,fast?2200:1700,.06,'square',.03);}b.g.userData.led.visible=b.beep>(fast?.12:.5);
   if(b.t<=0){removeBomb(b);const pos=new V3(b.x,.3,b.z);explode(pos,null);setTimeout(()=>explode(pos.clone().add(new V3(rand(-1,1),0,rand(-1,1))),null),180);addMoney(-40);toast('💥 BOOM. Repair bill: -$40.');}}}
 function killBomber(p,point,dir){if(p.dead)return;const lit=p.state==='plant';killNPC(p,point,dir);addMoney(25);cash();toast('Bomber down. The police pay a $25 bounty.');
@@ -3702,7 +3703,7 @@ function updateInspector(p,dt){if(p.dead||p.down)return;p.t+=dt;
   else if(p.state==='look'&&p.t>3){p.i++;if(p.i<INSP_PTS.length){p.state='walk';goTo(p,[INSP_PTS[p.i]]);}else{p.state='grade';gradeInspection(p);}}
   else if(p.state==='leave'&&arrived(p))removeNPC(p);}
 function gradeInspection(p){const m=messCount(),t=m.total;let lines,after;
-  if(t<=2){lines=['Spotless. Well... spotless enough.','Grade A. Here, the county gives a $20 clean-kitchen award.'];addMoney(20);}
+  if(t<=2){ach('clean');lines=['Spotless. Well... spotless enough.','Grade A. Here, the county gives a $20 clean-kitchen award.'];addMoney(20);}
   else if(t<8){const f=t*5;lines=['I found: '+m.list.map(q=>q[1]).join(', ')+'.','Grade B. Fine: $'+f+'. Clean it up.'];addMoney(-f);}
   else{ACT.strikes=(ACT.strikes||0)+1;lines=['I found: '+m.list.map(q=>q[1]).join(', ')+'.','This is a disgrace. Grade F. Fine: $60.','That\'s strike '+ACT.strikes+' of 3.'+(ACT.strikes>=3?' You are CLOSED tomorrow.':'')];addMoney(-60);if(ACT.strikes>=3){ACT.closed=clk.day+1;ACT.strikes=0;}}
   dialog('Health Inspector',lines,()=>{objective('');});p.state='leave';goTo(p,[[4,10.5],[4,14.5],[4,29]]);}
@@ -3710,7 +3711,8 @@ function gradeInspection(p){const m=messCount(),t=m.total;let lines,after;
 // ---- what each Act 2 morning brings
 function storyMorning2(day){
   // the loan: pay up or lose an animatronic
-  if(ACT.loan&&day>=7){if(money<0){ACT.debt=(ACT.debt||0)+1;if(ACT.debt>=2){const pool=stageAnims.filter(a=>aid(a)!=='a_man').sort((a,b)=>b.def.price-a.def.price);if(pool.length){const a=pool[0];sellAnim(a.def);ACT.debt=0;toast('🏦 You missed two loan payments. The town repossessed '+a.def.name+'.');}}else toast('🏦 You\'re in debt. Miss another payment and the town takes an animatronic.');}else ACT.debt=0;}
+  if(ACT.loan&&day>=12&&!ACT.missed)ach('debt');
+  if(ACT.loan&&day>=7){if(money<0){ACT.missed=true;ACT.debt=(ACT.debt||0)+1;if(ACT.debt>=2){const pool=stageAnims.filter(a=>aid(a)!=='a_man').sort((a,b)=>b.def.price-a.def.price);if(pool.length){const a=pool[0];sellAnim(a.def);ACT.debt=0;toast('🏦 You missed two loan payments. The town repossessed '+a.def.name+'.');}}else toast('🏦 You\'re in debt. Miss another payment and the town takes an animatronic.');}else ACT.debt=0;}
   if(ACT.closed===day){toast('🚫 CLOSED TODAY by the health department. No customers.');objective('Closed today by the health department. Clean up and get ready for tomorrow.');}
   if(day===6&&!ACT.bombers){rival.userData.tape.visible=false;rival.userData.glow.color.setHex(0x3fff8a);
     note('paper',4,.0,13.1,'The Daily Crumb',[
@@ -3828,8 +3830,8 @@ function updateDefence(dt,t){const F=foes();for(const p of F){if(p.slowT>0){p.sl
     for(const p of F){if(p.down||p.carried)continue;const dist=Math.hypot(p.pos.x-b.x,p.pos.z-b.z);if(dist>d.r)continue;
       switch(d.kind){
         case 'slow':slowFoe(p,.45);break;
-        case 'trip':if(!(p.tripCD>t)){p.tripCD=t+3;knockDown(p,p.run?2.8:1.6,null);thud(-8);toast2('trip','💥 Tripped on the speed bump!',4);}break;
-        case 'slip':if(!(p.slipCD>t)){p.slipCD=t+3.5;knockDown(p,2.2,null);if(p.carry&&p.carry.isItem){p.carry.heldBy=null;p.carry=null;}toast2('slip','🛢 Slipped in the grease!',4);}break;
+        case 'trip':if(!(p.tripCD>t)){p.tripCD=t+3;achProg('bumps');knockDown(p,p.run?2.8:1.6,null);thud(-8);toast2('trip','💥 Tripped on the speed bump!',4);}break;
+        case 'slip':if(!(p.slipCD>t)){p.slipCD=t+3.5;achProg('bumps');knockDown(p,2.2,null);if(p.carry&&p.carry.isItem){p.carry.heldBy=null;p.carry=null;}toast2('slip','🛢 Slipped in the grease!',4);}break;
         case 'bell':if(b.cd<=0&&!p.rung){p.rung=1;b.cd=6;for(let k=0;k<6;k++)setTimeout(()=>tone(1500,1450,.18,'triangle',.06),k*130);b.g.userData.bell.rotation.z=.4;setTimeout(()=>b.g.userData.bell&&(b.g.userData.bell.rotation.z=0),900);
           toast('🔔 ALARM! '+(p.robber?'A pizza robber':p.bandit?'A pizza bandit':p.bomber?'A bomber':'An arsonist')+' is on the parking lot!');}break;
         case 'cart':slowFoe(p,.12);b.hp=(b.hp??d.hp)-dt;if(Math.random()<dt*3)thud(-5);if(b.hp<=0){removeBuild(b,true);noise(.5,900,.6,.4);toast('A cart barricade got smashed!');}break;
@@ -3986,7 +3988,7 @@ function mgStep(dt){MG.t=(performance.now()-MG.start)/1000;const T=MG.t;
   if(T>=MG.len)mgFinish();}
 function mgPop(s,c){MG.pops.push({s,c,t:0,x:MG.x,y:104});}
 function mgFinish(){MG.playing=false;MG.over=true;MG.score=Math.round(MG.score);const isBest=MG.score>MG.best;if(isBest){MG.best=MG.score;store.set('pz_240_best',String(MG.best));}
-  MG.newBest=isBest;MG.pay=Math.min(25,Math.floor(MG.score/900));if(MG.pay>0){addMoney(MG.pay);}playSfx('ding',.6);}
+  MG.newBest=isBest;if(MG.score>=30000)ach('bits');MG.pay=Math.min(25,Math.floor(MG.score/900));if(MG.pay>0){addMoney(MG.pay);}playSfx('ding',.6);}
 // ---- pixel drawing
 function px(x,y,w,h,c){mgx.fillStyle=c;mgx.fillRect(Math.round(x),Math.round(y),w,h);}
 function mgText(s,x,y,c,size=8,align='center'){mgx.font=size+"px 'PS2P',monospace";mgx.textAlign=align;mgx.textBaseline='top';mgx.fillStyle='#14061f';mgx.fillText(s,x+1,y+1);mgx.fillStyle=c;mgx.fillText(s,x,y);}
@@ -4210,7 +4212,7 @@ function renderIntro(dt){if(!INTRO.scene)buildIntro();INTRO.t+=dt;const t=INTRO.
     cam.position.set(sp.x*e,1.55+(sp.y+.02-1.55)*e,2.75+(sp.z+.17-2.75)*e);cam.lookAt(0,1.22+(sp.y-1.22)*e,sp.z*e);INTRO.stick.position.x=-.2+Math.sin(t*20)*.01*(1-k);
     if(k>=1){endIntro();return;}}
   renderer.render(INTRO.scene,cam);}
-function insertCoin(){if(INTRO.coin>=0)return;INTRO.coin=INTRO.t;canvas.style.cursor='';try{ac();loadMusic();if($('tHint'))$('tHint').style.display='none';}catch(e){}
+function insertCoin(){if(INTRO.coin>=0)return;ach('clocked_in');INTRO.coin=INTRO.t;canvas.style.cursor='';try{ac();loadMusic();if($('tHint'))$('tHint').style.display='none';}catch(e){}
   // the coin: a clink, a rattle down the chute, the credit chime
   tone(2800,2600,.05,'triangle',.06);setTimeout(()=>tone(2300,2100,.05,'triangle',.05),90);setTimeout(()=>noise(.25,4000,.6,.15),160);setTimeout(()=>tone(1900,1700,.04,'triangle',.04),300);
   setTimeout(()=>{[523,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,f,.12,'square',.05),i*90));},520);}
@@ -4261,6 +4263,35 @@ function updateRush(dt){const on=isRush()&&me&&alive&&!uiBusy()&&!SE.on;const bo
   if(isRush()&&!RUSH.intro&&me&&!shiftBusy){RUSH.intro=true;setTimeout(()=>toast('📦 Three CARDBOARD order screens are hanging over the kitchen... nobody ordered those. Up to 6 orders today. Grab supplies off the conveyor (click, or press C).'),2500);}
   if(!on)return;RUSH.spawnT-=dt;if(RUSH.spawnT<=0){RUSH.spawnT=rand(1.4,2.4);rushSpawn();}
   const H=box.clientHeight;for(const it of [...RUSH.items]){it.y+=dt*62;it.el.style.transform=`translateY(${it.y.toFixed(1)}px)`;if(it.y>H-50){it.el.remove();RUSH.items.splice(RUSH.items.indexOf(it),1);}}}
+
+// ================================================================ ACHIEVEMENTS (kept across every save file)
+const ACH_LIST=[
+  ['first_shift','First Shift','Survive Night 1.','🌙'],['order_up','Order Up','Serve your first correct pizza.','🍕'],['clocked_in','Clocked In','Insert a coin and start a new save.','🪙'],
+  ['hiring','Hiring Manager','Hire your first staff member.','🧑‍🍳'],['decor','Interior Decorator','Place 10 things in Blueprint.','🎨',10],
+  ['sausage','Sausage Special','Drop a pizza bandit in the grinder.','🌭'],['bumps','Speed Bump Champion','Trip or slip 10 attackers with lot defences.','🚧',10],
+  ['fire','Fire Marshal','Put out 25 fires with the extinguisher.','🧯',25],['rats','Pest Control','Get rid of 20 rats.','🐀',20],['burnt','Burnt Offerings','Serve a burnt pizza and set a customer\'s head on fire.','🔥'],
+  ['survivor','Survivor','Reach 9:00 PM on Day 5.','⏰'],['watch','Not On My Watch','Finish Day 5 without a single fire inside.','🛡️'],
+  ['showtime','Showtime','Fill all five stage spots with animatronics.','🎭'],['wire','Wire Cutter','Defuse 5 bombs.','✂️',5],['lights','Lights Out','Survive a night after the power ran out.','🔦'],
+  ['door','Door Slammer','Shut the office door on an animatronic 10 times.','🚪',10],['clean','Clean Kitchen','Get a Grade A from the health inspector.','📋'],
+  ['who','Who\'s Watching Who','Buy ??? from the catalogue.','👁️'],['bits','240 Bits','Score 30,000 in 240 BITS PER MILE.','🏎️'],['debt','Debt Free','Reach Day 12 without missing a loan payment.','🏦'],
+  ['trick','Trick Shot','Shoot an arsonist with a customer right in the line of fire.','🎯']];
+const ACH=(()=>{try{return JSON.parse(store.get('pz_ach','{}'))||{};}catch(e){return {};}})();ACH.got=ACH.got||{};ACH.prog=ACH.prog||{};
+const achSave=()=>store.set('pz_ach',JSON.stringify(ACH));
+{const st=document.createElement('style');st.textContent=`#achPop{position:fixed;left:50%;top:-110px;transform:translateX(-50%);z-index:45;display:flex;gap:12px;align-items:center;background:#14061f;border:3px solid #ffd21f;box-shadow:5px 5px 0 #3a137a,0 0 30px rgba(255,210,31,.35);padding:10px 16px;min-width:300px;transition:top .5s cubic-bezier(.2,1.4,.4,1);pointer-events:none}
+  #achPop.on{top:14px}#achPop .ic{font-size:34px}#achPop .tt{font:9px 'PS2P',monospace;color:#ffd21f;letter-spacing:1px}#achPop .nm{font:13px 'PS2P',monospace;color:#fff;margin:5px 0 4px}#achPop .ds{font:12px Arial;color:#c9a8ff}
+  #term .ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;max-height:52vh;overflow:auto;margin:8px 0}#term .ach div{border:1px solid #2f8f45;padding:6px 8px;font-size:12px;opacity:.45}#term .ach div.got{opacity:1;border-color:#7dff8a;background:rgba(125,255,138,.08)}
+  #term .ach b{display:block;font-size:13px}#term .ach i{font-style:normal;opacity:.7}#term.seat .ach{max-height:none;font-size:.85em}`;document.head.appendChild(st);
+  const d=document.createElement('div');d.id='achPop';d.innerHTML='<div class="ic"></div><div><div class="tt">ACHIEVEMENT UNLOCKED</div><div class="nm"></div><div class="ds"></div></div>';document.body.appendChild(d);}
+const achQ=[];
+function ach(id){if(ACH.got[id])return;const a=ACH_LIST.find(q=>q[0]===id);if(!a)return;ACH.got[id]=Date.now();achSave();achQ.push(a);if(achQ.length===1)achShow();}
+function achShow(){const a=achQ[0];if(!a)return;const p=$('achPop');p.querySelector('.ic').textContent=a[3];p.querySelector('.nm').textContent=a[1];p.querySelector('.ds').textContent=a[2];p.classList.add('on');
+  [784,988,1175,1568].forEach((f,i)=>setTimeout(()=>tone(f,f,.12,'square',.045),i*85));setTimeout(()=>{p.classList.remove('on');setTimeout(()=>{achQ.shift();achShow();},600);},3600);if(termOpen&&termPage==='ach')renderTerm();}
+function achProg(id,n=1){if(ACH.got[id])return;const a=ACH_LIST.find(q=>q[0]===id);ACH.prog[id]=(ACH.prog[id]||0)+n;achSave();if(ACH.prog[id]>=(a[4]||1))ach(id);}
+function achPage(){const n=Object.keys(ACH.got).length;return `<div class="win"><h1>ACHIEVEMENTS</h1><div class="sub">${n} / ${ACH_LIST.length} unlocked · they stay with you across every save</div><div class="ach">`+
+  ACH_LIST.map(a=>{const g=ACH.got[a[0]],pr=a[4]&&!g?` <i>(${Math.min(ACH.prog[a[0]]||0,a[4])}/${a[4]})</i>`:'';return `<div class="${g?'got':''}"><b>${g?a[3]+' '+a[1]:'🔒 '+a[1]}</b>${a[2]}${pr}</div>`;}).join('')+`</div><button data-a="back">[ BACK ]</button></div>`;}
+// trick shot: an arsonist hit while a customer stood right in the line of fire
+function trickShotCheck(p,point){if(!me||!p.arson||p.bandit||p.robber)return;const a=new V3(me.pos.x,me.pos.y+1.4,me.pos.z),ab=point.clone().sub(a),L=ab.length();ab.normalize();
+  for(const n of npcs){if(n===p||n.dead||n.role||n.arson||n.isCop||n.creepy)continue;const c=new V3(n.pos.x,n.pos.y+1.1,n.pos.z),t=c.clone().sub(a).dot(ab);if(t<0||t>L)continue;const d=a.clone().addScaledVector(ab,t).distanceTo(c);if(d<.75){ach('trick');setTimeout(()=>toast('🎯 That was WAY too close to '+n.name.split(' ')[0]+'.'),400);return;}}}
 
 // ---------------------------------------------------------------- title screen: letters fly in from every side, a chunky 3D face, title song
 {const dirs=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[1,-1],[-1,1]];let i=0;
@@ -4351,7 +4382,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   updateCams(dt,t);updateBP(dt,t);updateMusic();if(INTRO.on)renderIntro(dt);else if((me||loop.title.classList.contains('hidden'))&&!(MG.on&&!(me&&alive)))seatRender(dt);}
 loop.title=$('title');
 requestAnimationFrame(loop);
-window.__ST={INTRO,knock:(n,s)=>knockDown(n,s),carry:n=>carryNPC(n),grind:n=>grindNPC(n),insertCoin:()=>insertCoin(),SE,set doorLocked(v){doorLocked=v},GOT,openGOT:()=>openGOT(),SEAT,MG,openMG:()=>openMG(),closeMG:()=>closeMG(),spawnBandit:()=>spawnBandit(),spawnRobber:()=>spawnRobber(),get builds(){return builds},placeDef:(id,x,z,r)=>placeBuild(CATALOG.defence.find(d=>d.id===id),x,z,r||0),defOk:(id,x,z)=>placeOk(CATALOG.defence.find(d=>d.id===id),x,z,0),tileOk:(x,z)=>placeOk(CATALOG.floors[0],x,z,0),placeTile:(x,z)=>placeBuild(CATALOG.floors[1],x,z,0),N2,bombs,get powerNight(){return powerNight()},spawnBomber:()=>spawnBomber(),spawnInspector:()=>spawnInspector(),plantBomb:(x,z,f)=>plantBomb(x,z,f),setDoor:v=>setDoor(v),refuel:()=>refuel(),camZap:()=>camZap(),camLure:()=>camLure(),jumpscare:i=>jumpscare(stageAnims[i]),messCount:()=>messCount(),get arsonists(){return arsonists},saveData:()=>saveData(),applySave:d=>applySave(d),saveGame:()=>saveGame(),readSave:()=>readSave(),get D5(){return D5},day5Live:()=>day5Live(),die:k=>die(k),respawn:()=>respawn(),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),igniteAnywhere:(x,z)=>fireAnywhere(()=>igniteFire(x,z,.9)),glitch:i=>glitch(stageAnims[i]),foodFight:r=>foodFight(r),PARKED,crossingCustomer:c=>crossingCustomer(c),get fight(){return LIFE.fight},carryNPC:n=>carryNPC(n),releaseNPC:s=>releaseNPC(s),get heldNPC(){return heldNPC},hitNPC:(n)=>hitNPC(n,null,'x'),serveTo:p=>serveTo(p),setHeld:it=>{held=it;},puddles,knockDown:(n,s)=>knockDown(n,s,null),setNight:n=>setNight(n),spawnNPC:(...a)=>spawnNPC(...a),get creep(){return creep},get tut(){return tut},set tut(v){tut=v},get door(){return doorLocked},set door(v){doorLocked=v},get cop(){return cop},get shopTab(){return shopTab},WAITS,SLOTS,ACT,arsonists,stageAnims,STAGE_SPOTS,storyMorning,startFinale,startMontage,buildAct2,spawnArsonist,placeAnim,ANIMS,MAN_DEF,acceptMan,deliverMan,get ammo(){return ammo},set ammo(v){ammo=v},get MONT(){return MONT},talkCopGun,installSprinklers,sprinklerHeads,clk,setDay:(d)=>{clk.day=d;},addMoney:(v)=>addMoney(v),get money(){return money},rival,notes,readNote,fireGun,openShop,renderShop,setShopTab:(t)=>{shopTab=t;},shopTabs,updateMontage};
+window.__ST={ACH,ach:id=>ach(id),INTRO,knock:(n,s)=>knockDown(n,s),carry:n=>carryNPC(n),grind:n=>grindNPC(n),insertCoin:()=>insertCoin(),SE,set doorLocked(v){doorLocked=v},GOT,openGOT:()=>openGOT(),SEAT,MG,openMG:()=>openMG(),closeMG:()=>closeMG(),spawnBandit:()=>spawnBandit(),spawnRobber:()=>spawnRobber(),get builds(){return builds},placeDef:(id,x,z,r)=>placeBuild(CATALOG.defence.find(d=>d.id===id),x,z,r||0),defOk:(id,x,z)=>placeOk(CATALOG.defence.find(d=>d.id===id),x,z,0),tileOk:(x,z)=>placeOk(CATALOG.floors[0],x,z,0),placeTile:(x,z)=>placeBuild(CATALOG.floors[1],x,z,0),N2,bombs,get powerNight(){return powerNight()},spawnBomber:()=>spawnBomber(),spawnInspector:()=>spawnInspector(),plantBomb:(x,z,f)=>plantBomb(x,z,f),setDoor:v=>setDoor(v),refuel:()=>refuel(),camZap:()=>camZap(),camLure:()=>camLure(),jumpscare:i=>jumpscare(stageAnims[i]),messCount:()=>messCount(),get arsonists(){return arsonists},saveData:()=>saveData(),applySave:d=>applySave(d),saveGame:()=>saveGame(),readSave:()=>readSave(),get D5(){return D5},day5Live:()=>day5Live(),die:k=>die(k),respawn:()=>respawn(),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),igniteAnywhere:(x,z)=>fireAnywhere(()=>igniteFire(x,z,.9)),glitch:i=>glitch(stageAnims[i]),foodFight:r=>foodFight(r),PARKED,crossingCustomer:c=>crossingCustomer(c),get fight(){return LIFE.fight},carryNPC:n=>carryNPC(n),releaseNPC:s=>releaseNPC(s),get heldNPC(){return heldNPC},hitNPC:(n)=>hitNPC(n,null,'x'),serveTo:p=>serveTo(p),setHeld:it=>{held=it;},puddles,knockDown:(n,s)=>knockDown(n,s,null),setNight:n=>setNight(n),spawnNPC:(...a)=>spawnNPC(...a),get creep(){return creep},get tut(){return tut},set tut(v){tut=v},get door(){return doorLocked},set door(v){doorLocked=v},get cop(){return cop},get shopTab(){return shopTab},WAITS,SLOTS,ACT,arsonists,stageAnims,STAGE_SPOTS,storyMorning,startFinale,startMontage,buildAct2,spawnArsonist,placeAnim,ANIMS,MAN_DEF,acceptMan,deliverMan,get ammo(){return ammo},set ammo(v){ammo=v},get MONT(){return MONT},talkCopGun,installSprinklers,sprinklerHeads,clk,setDay:(d)=>{clk.day=d;},addMoney:(v)=>addMoney(v),get money(){return money},rival,notes,readNote,fireGun,openShop,renderShop,setShopTab:(t)=>{shopTab=t;},shopTabs,updateMontage};
 window.__PZ={Item,SLOTS,wallMeshes,paintMats,get paintHover(){return paintHover},fires,rats,panes,igniteFire:(x,z,s)=>igniteFire(x,z,s),spawnRat,blowTank,explode,get grease(){return grease},set grease(v){grease=v},get extSpray(){return extSpray},navPath:(a,b,c,d)=>navPath(a,b,c,d),NAV,inv,openShop,closeShop,get musCur(){return musCur},get musLoaded(){return Object.keys(musBuf)},secCam,setCam:i=>setCam(i),spawnCop,talkCop,get cop(){return cop},get shockReady(){return shockReady},startRampage,shockAt,get dlg(){return dlg},BP,builds,openBP,closeBP,CATALOG,placeBuild,get appeal(){return appeal()},clk,completeShift,toggleLock,get tut(){return tut},get creep(){return creep},npcs,staff,hire:r=>hire(r),takeOrder:p=>takeOrder(p),openTerm,get money(){return money},addMoney:v=>addMoney(v),get sfx(){return {loaded:Object.keys(sfxBuf),hum:humGain?+humGain.gain.value.toFixed(2):null}},openCams,setCam:i=>setCam(i),get camMode(){return camMode},GR,die:k=>die(k),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),gibs,people,colliders,G,camera,items,interactE,primary,throwHeld,orders,get tool(){return tool},get held(){return held},get me(){return me}};
 </script>
 </body>

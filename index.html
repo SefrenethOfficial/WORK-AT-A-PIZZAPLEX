@@ -577,7 +577,16 @@ addEventListener('keydown',e=>{if(e.code==='Escape'&&BP.on){if(BP.page==='shop')
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 function playerWish(){const w={x:0,z:0,jump:!!keys.Space,run:!!(keys.ShiftLeft||keys.ShiftRight)};
   const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0),sy=Math.sin(G.yaw),cy=Math.cos(G.yaw);
-  w.x=-sy*f+cy*r;w.z=-cy*f-sy*r;const l=Math.hypot(w.x,w.z);if(l>1){w.x/=l;w.z/=l;}return w;}
+  w.x=-sy*f+cy*r;w.z=-cy*f-sy*r;const l=Math.hypot(w.x,w.z);if(l>1){w.x/=l;w.z/=l;}
+  // stamina: about 5 s of sprinting, refills after a short breather; run it dry and you're winded until it's back to 35%
+  const S=STAM,now=performance.now(),dt=Math.min(.1,(now-(S.last||now))/1000);S.last=now;const moving=l>.1;
+  if(S.tired&&S.v>=35)S.tired=false;if(S.tired)w.run=false;
+  if(w.run&&moving){S.v=Math.max(0,S.v-dt*20);S.rest=0;if(S.v<=0){S.tired=true;w.run=false;}}else{S.rest+=dt;if(S.rest>.8)S.v=Math.min(100,S.v+dt*(moving?14:24));}
+  {const b=STAM.el;if(b){const show=S.v<99.5&&G.active;if(show!==S.shown){b.style.opacity=show?1:0;S.shown=show;}b.firstChild.style.width=S.v+'%';b.firstChild.style.background=S.tired?'#ff5a5a':S.v<30?'#ffb347':'#7dff8a';}}
+  return w;}
+const STAM={v:100,last:0,rest:0,tired:false,shown:false,el:null};
+{const b=document.createElement('div');b.id='stam';b.style.cssText='position:fixed;left:50%;bottom:26px;transform:translateX(-50%);width:200px;height:8px;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.6);border-radius:5px;z-index:16;opacity:0;transition:opacity .3s;pointer-events:none;overflow:hidden';
+  b.innerHTML='<div style="height:100%;width:100%;background:#7dff8a"></div>';document.body.appendChild(b);STAM.el=b;}
 const camRay=new THREE.Raycaster();
 function updateCamera(dt){const head=new V3(me.pos.x,me.pos.y+1.95,me.pos.z);
   const look=new V3(-Math.sin(G.yaw)*Math.cos(G.pitch),Math.sin(G.pitch),-Math.cos(G.yaw)*Math.cos(G.pitch));

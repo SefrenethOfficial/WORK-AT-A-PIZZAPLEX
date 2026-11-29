@@ -3846,39 +3846,43 @@ function updateMusicBox(){const a=AC;if(!a||!sfxBuf.musicbox)return;const mayor=
 // A crawlspace runs from a grate in the SHOW HALL to a grate in the office. The Salesman and the Statesman use it at night.
 // You can crawl in it too (E at a grate). Stop them at the office grate by shining the flashlight at it; the Salesman also stops for a bullet.
 const VENTERS=['a_tom2','a_mayor2'];
-const TUBE={x0:200,z:200,L:30};const OG={x:-12.6,z:-8.68,ex:-12.6,ez:-9.3},FG={x:24,z:.02,ex:24,ez:.95};
+const TUBE={x0:200,z:200,L:30,y:40,mid:15};const OG={x:-12.6,z:-8.68,ex:-12.6,ez:-9.3},FG={x:24,z:.02,ex:24,ez:.95},PG={x:36,z:.02,ex:36,ez:.95};
 const VENT={in:false,built:false,eyes:null,clankT:0};
 function buildVents(){if(VENT.built)return;VENT.built=true;
   const metal=M({color:0x5b6168,roughness:.55,metalness:.7}),dark=M({color:0x24272b,roughness:.7,metalness:.5});
-  const {x0,z,L}=TUBE;const W=1.3,Hh=1.2;
-  box(L+.4,.06,W+.2,metal,x0+L/2,-.06,z,{solid:false});box(L+.4,.06,W+.2,metal,x0+L/2,Hh,z,{solid:false});
-  box(L+.4,Hh,.06,metal,x0+L/2,0,z-W/2,{solid:false});box(L+.4,Hh,.06,metal,x0+L/2,0,z+W/2,{solid:false});
-  box(.06,Hh,W,dark,x0-.15,0,z,{solid:false});box(.06,Hh,W,dark,x0+L+.15,0,z,{solid:false});
-  for(let u=1;u<L;u+=2){box(.08,.06,W,dark,x0+u,Hh-.06,z,{solid:false,cast:false});box(.08,.04,W,dark,x0+u,0,z,{solid:false,cast:false});}
+  const {x0,z,L,y:Y}=TUBE;const W=1.3,Hh=1.2;
+  box(L+.4,.06,W+.2,metal,x0+L/2,Y-.06,z,{solid:false});box(L+.4,.06,W+.2,metal,x0+L/2,Y+Hh,z,{solid:false});
+  box(L+.4,Hh,.06,metal,x0+L/2,Y,z-W/2,{solid:false});box(L+.4,Hh,.06,metal,x0+L/2,Y,z+W/2,{solid:false});
+  box(.06,Hh,W,dark,x0-.15,Y,z,{solid:false});box(.06,Hh,W,dark,x0+L+.15,Y,z,{solid:false});
+  for(let u=1;u<L;u+=2){box(.08,.06,W,dark,x0+u,Y+Hh-.06,z,{solid:false,cast:false});box(.08,.04,W,dark,x0+u,Y,z,{solid:false,cast:false});}
   // dim red emergency strips (no real lights, so nothing recompiles)
-  for(const u of [6,15,24]){const m=new THREE.Mesh(new THREE.BoxGeometry(.4,.03,.05),new THREE.MeshBasicMaterial({color:0x5a0808}));m.position.set(x0+u,Hh-.04,z-W/2+.05);scene.add(m);}
+  for(const u of [6,15,24]){const m=new THREE.Mesh(new THREE.BoxGeometry(.4,.03,.05),new THREE.MeshBasicMaterial({color:0x5a0808}));m.position.set(x0+u,Y+Hh-.04,z-W/2+.05);scene.add(m);}
+  // side hatch halfway along: drops into PARTS & SERVICE (the generator)
+  {const h=new THREE.Mesh(new THREE.PlaneGeometry(1,.8),new THREE.MeshBasicMaterial({map:tex(256,200,(c,w,h)=>{c.fillStyle='#0c0d0e';c.fillRect(0,0,w,h);c.fillStyle='#3a3f44';for(let i=0;i<8;i++)c.fillRect(10,14+i*22,w-20,9);
+      c.fillStyle='#e0b000';c.fillRect(0,h-44,w,44);c.fillStyle='#111';c.font='bold 30px Arial';c.textAlign='center';c.fillText('⚡ PARTS & SERVICE',w/2,h-12);})}));
+    h.position.set(x0+TUBE.mid,Y+.5,z+W/2-.04);h.rotation.y=Math.PI;scene.add(h);}
   // the grates
   const grate=(x,z,ry)=>{const g=new THREE.Group();const fr=new THREE.Mesh(new THREE.BoxGeometry(.9,.62,.04),dark);g.add(fr);
     const back=new THREE.Mesh(new THREE.PlaneGeometry(.8,.52),new THREE.MeshBasicMaterial({color:0x020202}));back.position.z=.025;g.add(back);
     for(let i=0;i<7;i++){const sl=new THREE.Mesh(new THREE.BoxGeometry(.8,.025,.03),metal);sl.position.set(0,-.24+i*.08,.045);g.add(sl);}
     g.position.set(x,.45,z);g.rotation.y=ry;scene.add(g);return g;};
-  grate(OG.x,OG.z,Math.PI);grate(FG.x,FG.z,0);
-  station('vent','Vent: E to crawl in',proxy(.9,.62,.3,OG.x,.14,OG.z-.12));station('vent','Vent: E to crawl in',proxy(.9,.62,.3,FG.x,.14,FG.z+.12));
+  grate(OG.x,OG.z,Math.PI);grate(FG.x,FG.z,0);grate(PG.x,PG.z,0);
+  station('vent','Vent: E to crawl in',proxy(.9,.62,.3,OG.x,.14,OG.z-.12));station('vent','Vent: E to crawl in',proxy(.9,.62,.3,FG.x,.14,FG.z+.12));station('vent','Vent: E to crawl in',proxy(.9,.62,.3,PG.x,.14,PG.z+.12));
   // eyes that show up in the office grate
   const e=new THREE.Group();for(const dx of [-.12,.12]){const m=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),new THREE.MeshBasicMaterial({color:0xfff2c0}));m.position.set(dx,0,0);e.add(m);}
   e.position.set(OG.x,.52,OG.z-.07);e.visible=false;scene.add(e);VENT.eyes=e;}
-const tubePos=u=>new V3(TUBE.x0+u,0,TUBE.z);
+const tubePos=u=>new V3(TUBE.x0+u,TUBE.y,TUBE.z);
 function ventReset(){for(const a of stageAnims)unsquash(a.c.g);if(VENT.in){VENT.in=false;if(me)me.mesh.visible=true;}if(VENT.eyes)VENT.eyes.visible=false;}
 // the player
-function nearGrate(){if(!me||VENT.in||!ACT.two)return null;if(Math.hypot(me.pos.x-OG.x,me.pos.z-OG.z)<1.4)return 'o';if(Math.hypot(me.pos.x-FG.x,me.pos.z-FG.z)<1.4)return 'f';return null;}
+function nearGrate(){if(!me||VENT.in||!ACT.two)return null;if(Math.hypot(me.pos.x-OG.x,me.pos.z-OG.z)<1.4)return 'o';if(Math.hypot(me.pos.x-FG.x,me.pos.z-FG.z)<1.4)return 'f';if(Math.hypot(me.pos.x-PG.x,me.pos.z-PG.z)<1.4)return 'p';return null;}
 addEventListener('keydown',e=>{if(e.code!=='KeyE'||e.repeat||!G.active||!me||!alive||uiBusy()||N2.scare)return;
-  if(VENT.in){const u=me.pos.x-TUBE.x0;if(u<1.6){ventExit('o');}else if(u>TUBE.L-1.6){ventExit('f');}else toast2('vent','Crawl to either end to get out (W/S).',3);e.stopImmediatePropagation();return;}
-  const g=nearGrate();if(!g||tool||heldGib)return;if(held&&held.type!=='gun'){toast2('ventfull','Put that down first (you can bring the revolver).',3);e.stopImmediatePropagation();return;}e.stopImmediatePropagation();buildVents();VENT.in=true;const u=g==='o'?.6:TUBE.L-.6;me.pos.copy(tubePos(u));me.vel.set(0,0,0);me.mesh.visible=false;
-  G.yaw=g==='o'?-Math.PI/2:Math.PI/2;G.pitch=0;noise(.4,500,1,.4);tone(140,90,.25,'square',.05);toast2('ventin','🕳 In the vent. W/S to crawl, E at either end to climb out. Use your flashlight.',6);},true);
-function ventExit(w){VENT.in=false;me.mesh.visible=true;const g=w==='o'?OG:FG;me.pos.set(g.ex,0,g.ez);me.vel.set(0,0,0);G.yaw=w==='o'?Math.PI:0;noise(.4,500,1,.4);tone(90,140,.25,'square',.05);}
-function ventMove(dt){const w=playerWish();me.pos.x=clamp(me.pos.x+w.x*1.7*dt,TUBE.x0+.3,TUBE.x0+TUBE.L-.3);me.pos.z=clamp(me.pos.z+w.z*1.2*dt,TUBE.z-.35,TUBE.z+.35);me.pos.y=0;me.vel.set(0,0,0);
+  if(VENT.in){const u=me.pos.x-TUBE.x0;if(u<1.6){ventExit('o');}else if(u>TUBE.L-1.6){ventExit('f');}else if(Math.abs(u-TUBE.mid)<1.1){ventExit('p');}else toast2('vent','Get out at either end, or at the PARTS & SERVICE hatch halfway (W/S to crawl).',3);e.stopImmediatePropagation();return;}
+  const g=nearGrate();if(!g||tool||heldGib)return;if(held&&held.type!=='gun'){toast2('ventfull','Put that down first (you can bring the revolver).',3);e.stopImmediatePropagation();return;}e.stopImmediatePropagation();buildVents();VENT.in=true;const u=g==='o'?.6:g==='p'?TUBE.mid:TUBE.L-.6;me.pos.copy(tubePos(u));me.vel.set(0,0,0);me.mesh.visible=false;
+  G.yaw=g==='f'?Math.PI/2:-Math.PI/2;G.pitch=0;noise(.4,500,1,.4);tone(140,90,.25,'square',.05);toast2('ventin','🕳 In the vent. W/S to crawl. E to climb out at the office end, the show hall end, or the PARTS & SERVICE hatch halfway. Use your flashlight.',7);},true);
+function ventExit(w){VENT.in=false;me.mesh.visible=true;const g=w==='o'?OG:w==='p'?PG:FG;me.pos.set(g.ex,0,g.ez);me.vel.set(0,0,0);G.yaw=w==='o'?Math.PI:0;noise(.4,500,1,.4);tone(90,140,.25,'square',.05);}
+function ventMove(dt){const w=playerWish();me.pos.x=clamp(me.pos.x+w.x*1.7*dt,TUBE.x0+.3,TUBE.x0+TUBE.L-.3);me.pos.z=clamp(me.pos.z+w.z*1.2*dt,TUBE.z-.35,TUBE.z+.35);me.pos.y=TUBE.y;me.vel.set(0,0,0);
   if(Math.hypot(w.x,w.z)>.1){VENT.clankT-=dt;if(VENT.clankT<=0){VENT.clankT=rand(.45,.7);noise(.08,rand(300,520),1,.16);}}}
-function ventCamera(){if(!VENT.in||!me||N2.scare)return;G.dist=G.distT=0;camera.position.set(me.pos.x,.62+Math.sin(performance.now()/180)*.015,me.pos.z);
+function ventCamera(){if(!VENT.in||!me||N2.scare)return;G.dist=G.distT=0;camera.position.set(me.pos.x,TUBE.y+.62+Math.sin(performance.now()/180)*.015,me.pos.z);
   const cp=Math.cos(G.pitch);camera.lookAt(camera.position.x-Math.sin(G.yaw)*cp,camera.position.y+Math.sin(G.pitch),camera.position.z-Math.cos(G.yaw)*cp);}
 // is the flashlight shining at the office grate?
 function flashOnGrate(){if(FLASH.intensity<=0||!playerInOffice()&&!SEAT.on)return false;const d=new V3();camera.getWorldDirection(d);
@@ -3898,7 +3902,7 @@ function ventBrain(a,dt,sp){const n=a.n,g=a.c.g;buildVents();
   // meeting one in the crawlspace
   if((n.st==='vent'||n.st==='grate')&&VENT.in&&alive&&!N2.scare&&Math.abs(me.pos.x-g.position.x)<.9){unsquash(g);jumpscare(a);}}
 const unsquash=g=>{if(g.userData.sy!=null){g.scale.y=g.userData.sy;g.userData.sy=null;}};
-function placeInTube(a){const g=a.c.g,u=clamp(a.n.u,0,TUBE.L);g.position.copy(tubePos(u));g.position.y=.05;if(g.userData.sy==null)g.userData.sy=g.scale.y;g.scale.y=g.userData.sy*.6;g.rotation.set(0,a.n.st==='retreat'?Math.PI/2:-Math.PI/2,0);}
+function placeInTube(a){const g=a.c.g,u=clamp(a.n.u,0,TUBE.L);g.position.copy(tubePos(u));g.position.y=TUBE.y+.05;if(g.userData.sy==null)g.userData.sy=g.scale.y;g.scale.y=g.userData.sy*.6;g.rotation.set(0,a.n.st==='retreat'?Math.PI/2:-Math.PI/2,0);}
 function ventRetreat(a,msg){a.n.st='retreat';if(VENT.eyes)VENT.eyes.visible=false;playSfx('stunScream',.5,1.3)||noise(.5,1200,.4,.5);toast2('ventback',msg,4);}
 function ventTargets(){if(!ACT.two||!clk.night)return [];const out=[];for(const a of stageAnims)if(a.def.id==='a_tom2'&&a.n&&(a.n.st==='vent'||a.n.st==='grate')){out.push(a.c.g);if(a.n.st==='grate'&&VENT.eyes)out.push(VENT.eyes);}return out;}
 function ventShot(o,pt){for(const a of stageAnims){if(a.def.id!=='a_tom2'||!a.n||(a.n.st!=='vent'&&a.n.st!=='grate'))continue;

@@ -3613,6 +3613,7 @@ function powerBack(){N2.out=false;setNight(true);relight();toast('Power restored
 function relight(){scene.traverse(o=>{if(o.isLight&&!o.userData.noDim&&!tubes.some(t=>t.l===o)){if(o.userData.base==null)o.userData.base=o.intensity;o.intensity=o.userData.base*lightMul;}});}
 
 // ---- night start / reset
+{N2.sLight=new THREE.PointLight(0xfff2e0,0,6,1.4);N2.sLight.userData.noDim=true;scene.add(N2.sLight);}
 function beginNight2(){N2.hadOut=false;N2.power=100;N2.music=100;N2.lure=null;N2.out=false;N2.scare=null;N2.scareDone=false;setDoor(false,true);for(const a of stageAnims)sendHome(a,true);
   if(clk.day===7)objective('Tonight the building runs on the GENERATOR. Cameras and the office door (Q) use power. Survive until 6 AM. Out of power? Refuel at the generator in PARTS & SERVICE (fuel cans: Shop → SAFETY).');
   else if(clk.day===8)objective('FREE-ROAM MODE is on. Watch the cameras. Close the office door (Q) when something is outside it. LURE pulls Ducky away, ZAP stuns them. Survive until 6 AM.');
@@ -3641,7 +3642,7 @@ const _ray=new THREE.Raycaster();
 function blocked2(from,to){const dir=to.clone().sub(from),d=dir.length();_ray.set(from,dir.normalize());_ray.far=d-.4;return _ray.intersectObjects(wallMeshes,false).length>0||(N2.door&&N2.doorMesh&&_ray.intersectObject(N2.doorMesh,true).length>0);}
 function jumpscare(a){if(N2.scare||!alive)return;const g0=a.c.g,ry=g0.rotation.y;g0.rotation.set(0,0,0);g0.position.set(0,0,0);g0.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(g0);g0.rotation.y=ry;N2.scare={a,t:0,h:Math.max(1,bb.max.y),yaw:G.yaw,pitch:G.pitch,dist:G.distT,stat:false};if(camMode)closeCams(false);if(termOpen)closeTerm(true);if(BP.on)closeBP();if(SEAT.on)stand();
   G.dist=G.distT=0;for(const k in keys)keys[k]=false;if(held)dropFront(held,0);
-  {const L=({a_duck:'duckLaugh',a_bob:'stunScream',a_man:'manLaugh'})[aid(a)];if(L&&playSfx(L,1.3)){playSfx('glitch',.6,.55);playSfx('shock',.5,.6);}else{playSfx('glitch',1.4,.55);playSfx('shock',1,.6);playSfx('death',.9,.7);}}noise(1.6,900,.25,1.4);tone(90,40,1.4,'sawtooth',.12);shakeT=1.8;odd(40);}
+  {const L=({a_duck:'duckLaugh',a_bob:'stunScream',a_tom:'bobLaugh',a_man:'manLaugh'})[aid(a)];if(L&&playSfx(L,1.3)){playSfx('glitch',.6,.55);playSfx('shock',.5,.6);}else{playSfx('glitch',1.4,.55);playSfx('shock',1,.6);playSfx('death',.9,.7);}}noise(1.6,900,.25,1.4);tone(90,40,1.4,'sawtooth',.12);shakeT=1.8;odd(40);}
 function updateScare(dt){const s=N2.scare;if(!s)return;s.t+=dt;const g=s.a.c.g;
   // locked in first person, looking straight at it
   G.yaw=s.yaw;G.pitch=.05;G.dist=G.distT=0;if(me)me.vel.set(0,0,0);for(const k in keys)keys[k]=false;
@@ -3651,7 +3652,7 @@ function updateScare(dt){const s=N2.scare;if(!s)return;s.t+=dt;const g=s.a.c.g;
   shakeT=Math.max(shakeT,.4);
   if(s.t>1.6&&!s.stat){s.stat=true;scareStatic();}
   if(s.stat){N2.sLight&&(N2.sLight.intensity=0);return;}
-  if(!N2.sLight){N2.sLight=new THREE.PointLight(0xfff2e0,0,6,1.4);N2.sLight.userData.noDim=true;scene.add(N2.sLight);}N2.sLight.position.copy(camera.position).addScaledVector(f,.3);N2.sLight.position.y+=.25;N2.sLight.intensity=s.t<1.2?(Math.random()<.85?14:3):0;
+  N2.sLight.position.copy(camera.position).addScaledVector(f,.3);N2.sLight.position.y+=.25;N2.sLight.intensity=s.t<1.2?(Math.random()<.85?14:3):0;
 }
 // static, then it's morning, and you get the bill for it
 function scareStatic(){let el=$('scareStatic');if(!el){el=document.createElement('canvas');el.id='scareStatic';el.width=160;el.height=90;
@@ -3662,8 +3663,9 @@ function scareStatic(){let el=$('scareStatic');if(!el){el=document.createElement
   playSfx('glitch',.9,.8);noise(3,5000,.2,.5);
   setTimeout(()=>{const s=N2.scare;if(s){sendHome(s.a,true);N2.scare=null;}for(const a of stageAnims)sendHome(a,true);if(N2.out)powerBack();
     G.dist=G.distT=s?s.dist:6.5;if(s)G.pitch=s.pitch;
-    const fee=Math.min(200,60+15*Math.max(0,clk.day-7));N2.hadOut=false;clk.min=6*60;doorLocked=true;shiftBusy=false;
-    completeShift({cut:true,bill:['facial annihilation -$'+fee],fee});},1500);
+    const fee=Math.min(200,60+15*Math.max(0,clk.day-7));addMoney(-fee);
+    restartNight2();N2.restart=false;if(me){me.pos.set(-13.4,0,-9.8);me.vel.set(0,0,0);}
+    d5Flash('FACIAL ANNIHILATION','-$'+fee+' · NIGHT '+clk.day+' starts over',3200);},1500);
   setTimeout(()=>{alive2=false;el.style.display='none';},2900);}
 
 // ---- per-animatronic night brains

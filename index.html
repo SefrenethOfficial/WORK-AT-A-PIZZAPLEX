@@ -3696,7 +3696,7 @@ function updateAnim2(a,dt){if(!a.n)sendHome(a,true);const n=a.n,g=a.c.g,id=aid(a
   // too close to the player (anywhere but behind a closed office door) = caught
   if(lethal(a)&&alive&&me&&!N2.scare&&['go','hold','hunt','door','rush'].includes(n.st)){const d=Math.hypot(me.pos.x-g.position.x,me.pos.z-g.position.z);if(d<1.05&&!(playerInOffice()&&N2.door))jumpscare(a);}}
 function camZap(){if(!camMode||!powerNight()||N2.out)return;if(N2.zapCD>0){toast2('zap','Zap is recharging...',1);return;}N2.zapCD=4;N2.power=Math.max(0,N2.power-6);staticT=.4;noise(.5,3000,.4,.4);playSfx('shock',.5,1.2,0,.6);
-  let hit=0;const [nm,p]=CAMS[camIdx];for(const a of stageAnims){if(!a.n||!animActive(a)||a.n.st==='stage'||a.n.st==='back')continue;const g=a.c.g;if(Math.hypot(g.position.x-p[0],g.position.z-p[2])>14||!seen2(a))continue;
+  let hit=0;const [nm,p]=CAMS[camIdx];for(const a of stageAnims){if(!a.n||!animActive(a)||a.n.st==='stage'||a.n.st==='back')continue;const g=a.c.g;if(!seen2(a))continue;
     if(aid(a)==='a_man'){a.n.boost=10;toast('...he liked that.');hit++;continue;}a.n.st='stun';a.n.stun=1.8;hit++;}
   toast(hit?'⚡ Zapped! It\'s heading back to the stage.':'⚡ Nothing in view to zap. (-6% power)');}
 function camLure(){if(!camMode||!powerNight()||N2.out)return;const tg=CAMS[camIdx][2];N2.lure={x:tg[0],z:tg[2],t:22};N2.power=Math.max(0,N2.power-4);playSfx('squeeze',.7,.55);setTimeout(()=>playSfx('squeeze',.6,.7),250);toast('🔊 Squeaky toy playing on '+CAMS[camIdx][0]+'. Ducky loves that.');}

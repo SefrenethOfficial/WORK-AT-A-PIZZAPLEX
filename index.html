@@ -114,7 +114,11 @@ import * as THREE from 'three';
 // Named tables defined further down (desk slots, queue spots, cameras, routes...) are registered into it at the end.
 const LAYOUT={
   office:{x0:-15.1,x1:-11.95,z0:-12,z1:-8.5,spawn:[-13.4,0,-9.8]},
-  front:{lot:[4,14.5],inside:[4,10.5],street:[4,29]},
+  front:{lot:[4,14.5],inside:[4,10.5],street:[4,29],desk:[3.75,7.6]},
+  // the conveyor is an L: leg A runs -x along z=az from x=ax1 to the corner x=cx, leg B runs +z along x=cx up to z=bz1
+  belt:{az:-3.5,ax1:13.5,cx:-7,bz1:3.1,ovenX0:-5.95,ovenX1:-2.85,cutZ0:-2,cutZ1:-.2,wheelZ:-1.6,chopZ:-.5},
+  stage:{edge:28.2,top:.6,front:27.4,x1:32,z0:.2,z1:11.8,spotX:30.2},
+  officeDoor:{x:-12,z:-9.75,z0:-10.5,z1:-9},
 };
 
 /* =====================================================================
@@ -460,9 +464,9 @@ function updateWorld(dt,t){
   // conveyor + pizzas: raw -> flamed -> sliced -> boxing room
   beltA.map.offset.x-=dt*.8/1.2;beltB.map.offset.x-=dt*.8/1.2;
   let flamesOn=0,underWheel=false,underChop=false;
-  for(const it of items){if(!it.onBelt)continue;const{x,z}=it.pos,onA=Math.abs(z+3.5)<.3&&x>-6.9;
-    for(const f of flames)if(onA&&Math.abs(x-f.x)<.8)f.hot=true;if(!onA&&Math.abs(z+1.6)<.5)underWheel=true;if(!onA&&Math.abs(z+.5)<.45)underChop=true;}
-  if(me&&alive&&!ACT.revamp)for(const f of flames)if(Math.abs(me.pos.x-f.x)<.6&&Math.abs(me.pos.z+3.5)<1.3&&me.pos.y<1.4)f.hot=true;
+  for(const it of items){if(!it.onBelt)continue;const{x,z}=it.pos,LB=LAYOUT.belt,onA=Math.abs(z-LB.az)<.3&&x>LB.cx+.1;
+    for(const f of flames)if(onA&&Math.abs(x-f.x)<.8)f.hot=true;if(!onA&&Math.abs(z-LB.wheelZ)<.5)underWheel=true;if(!onA&&Math.abs(z-LB.chopZ)<.45)underChop=true;}
+  if(me&&alive&&!ACT.revamp)for(const f of flames)if(Math.abs(me.pos.x-f.x)<.6&&Math.abs(me.pos.z-LAYOUT.belt.az)<1.3&&me.pos.y<1.4)f.hot=true;
   for(const f of flames){f.f.visible=!!f.hot;if(f.hot){flamesOn++;const s=rand(.85,1.25);f.f.scale.set(rand(.8,1.2),s,rand(.8,1.2));}f.hot=false;}
   ovenLight.intensity=flamesOn?rand(14,22)*Math.min(2,flamesOn)/2+6:lerp(ovenLight.intensity,0,Math.min(1,dt*8));
   wheel.position.y=lerp(wheel.position.y,underWheel?1.25:1.75,Math.min(1,dt*8));wheel.userData.disc.rotation.x+=dt*(underWheel?18:4);
@@ -668,17 +672,17 @@ function hitAt(it,x,y,z){const hw=it.hw,hh=it.hh;
   return null;}
 // conveyor: A runs -x along z=-3.5 (kitchen -> oven room), B runs +z along x=-7 (oven room -> boxing room)
 const BELT_Y=.88,BELT_V=.8;
-function beltProgress(x,z){return x>-7.01?13.5-x:20.5+(z+3.5);}
+function beltProgress(x,z){const B=LAYOUT.belt;return x>B.cx-.01?B.ax1-x:(B.ax1-B.cx)+(z-B.az);}
 function onBeltAt(it){if(it.vel.y>.5||Math.abs(it.pos.y-it.hh-BELT_Y)>.1)return null;const{x,z}=it.pos;
-  if(x>-7.5&&x<13.5&&Math.abs(z+3.5)<.45)return 'A';if(Math.abs(x+7)<.45&&z>-3.95&&z<3.1)return 'B';return null;}
+  const B=LAYOUT.belt;if(x>B.cx-.5&&x<B.ax1&&Math.abs(z-B.az)<.45)return 'A';if(Math.abs(x-B.cx)<.45&&z>B.az-.45&&z<B.bz1)return 'B';return null;}
 function beltStep(it,dt){const seg=onBeltAt(it);if(!seg)return false;
   it.onBelt=true;pizzaHitBelt(it);it.sleep=false;it.vel.set(0,0,0);it.spin=0;it.pos.y=BELT_Y+it.hh;const d=beltProgress(it.pos.x,it.pos.z);it.d=d;
   let blocked=false;for(const o of items)if(o!==it&&o.onBelt&&o.d>d&&o.d-d<it.hw+o.hw)blocked=true;
-  if(!blocked){let mv=BELT_V*dt;if(seg==='A'){it.pos.x-=mv;if(it.pos.x>-6.5)it.pos.z=lerp(it.pos.z,-3.5,Math.min(1,dt*4));if(it.pos.x<-7){it.pos.z+= -7-it.pos.x;it.pos.x=-7;}}
-    else{it.pos.z=Math.min(it.pos.z+mv,3.1-it.hw);it.pos.x=lerp(it.pos.x,-7,Math.min(1,dt*4));}}
+  const B=LAYOUT.belt;if(!blocked){let mv=BELT_V*dt;if(seg==='A'){it.pos.x-=mv;if(it.pos.x>B.cx+.5)it.pos.z=lerp(it.pos.z,B.az,Math.min(1,dt*4));if(it.pos.x<B.cx){it.pos.z+=B.cx-it.pos.x;it.pos.x=B.cx;}}
+    else{it.pos.z=Math.min(it.pos.z+mv,B.bz1-it.hw);it.pos.x=lerp(it.pos.x,B.cx,Math.min(1,dt*4));}}
   // flamethrowers cook whatever passes, cutters slice pizzas
-  if(seg==='A'&&it.pos.x>-5.95&&it.pos.x<-2.85&&it.type!=='tank'){const was=it.s.cook;it.s.cook+=dt*1.1;if(ACT.revamp&&it.s.cook>5.5)it.s.cook=5.5;if((was<2&&it.s.cook>=2)||(was<6&&it.s.cook>=6))it.refresh();if(was<2&&it.s.cook>=2)greaseCheck(it);if(it.s.cook>=8&&!it.lit){it.lit=1;igniteFire(it.pos.x,-3.5,.6,BELT_Y);toast('🔥 Something is burning on the conveyor!');}}
-  if(seg==='B'&&it.type==='pizza'&&it.pos.z>-2&&it.pos.z<-.2&&!it.s.sliced){it.s.sliced=1;it.refresh();chop();}
+  if(seg==='A'&&it.pos.x>B.ovenX0&&it.pos.x<B.ovenX1&&it.type!=='tank'){const was=it.s.cook;it.s.cook+=dt*1.1;if(ACT.revamp&&it.s.cook>5.5)it.s.cook=5.5;if((was<2&&it.s.cook>=2)||(was<6&&it.s.cook>=6))it.refresh();if(was<2&&it.s.cook>=2)greaseCheck(it);if(it.s.cook>=8&&!it.lit){it.lit=1;igniteFire(it.pos.x,B.az,.6,BELT_Y);toast('🔥 Something is burning on the conveyor!');}}
+  if(seg==='B'&&it.type==='pizza'&&it.pos.z>B.cutZ0&&it.pos.z<B.cutZ1&&!it.s.sliced){it.s.sliced=1;it.refresh();chop();}
   return true;}
 function stepItem(it,dt){it.onBelt=false;if(beltStep(it,dt))return;if(it.sleep)return;
   it.vel.y-=22*dt;const n=Math.max(1,Math.ceil(it.vel.length()*dt/.08)),s=dt/n;let ground=false;
@@ -941,7 +945,7 @@ let alive=true,burn=0,deadT=0;const gibs=[],drops=[],decals=[],smokes=[];
 const bloodM=M({color:0x7a0606,roughness:.25,metalness:.1}),dropGeo=new THREE.SphereGeometry(.035,6,4);
 const decalM=new THREE.MeshStandardMaterial({color:0x7a0303,roughness:.2,transparent:true,opacity:.92,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
 function groundAt(x,z,y,r=.08){let g=0;for(const c of colliders)if(c.max.y>=0&&x+r>c.min.x&&x-r<c.max.x&&z+r>c.min.z&&z-r<c.max.z&&c.max.y<=y+.12&&c.max.y>g)g=c.max.y;return g;}
-function beltSeg(x,z,y,pad=0){if(Math.abs(y-BELT_Y)>.12)return null;if(x>-7.5&&x<13.5&&Math.abs(z+3.5)<.45+pad)return 'A';if(Math.abs(x+7)<.45+pad&&z>-3.95&&z<3.1)return 'B';return null;}
+function beltSeg(x,z,y,pad=0){if(Math.abs(y-BELT_Y)>.12)return null;const B=LAYOUT.belt;if(x>B.cx-.5&&x<B.ax1&&Math.abs(z-B.az)<.45+pad)return 'A';if(Math.abs(x-B.cx)<.45+pad&&z>B.az-.45&&z<B.bz1)return 'B';return null;}
 function beltCarry(p,dt,lim=.3){const s=beltSeg(p.x,p.z,p.y,.2);if(!s)return null;const v=BELT_V*dt;
   if(s==='A'){p.x-=v;if(p.x<-7){p.z+=-7-p.x;p.x=-7;}}else{p.z=Math.min(p.z+v,3.1-lim);p.x=lerp(p.x,-7,Math.min(1,dt*3));}return s;}
 function bloodSplat(x,y,z,r){if(decals.length>160){const o=decals.shift();scene.remove(o);}const d=new THREE.Mesh(new THREE.CircleGeometry(r,14),decalM);d.rotation.x=-Math.PI/2;d.rotation.z=rand(0,6);
@@ -973,7 +977,7 @@ function playerHazards(dt){if(!alive||!me)return;
   // the conveyor carries you along if you stand on it
   if(me.onGround){const p=me.pos.clone();if(beltCarry(p,dt)){if(!overlaps(p.x,p.y+.02,p.z)){me.pos.x=p.x;me.pos.z=p.z;}}}
   // flamethrowers: stand in the jets and you cook
-  let inJet=false;for(const f of flames)if(Math.abs(me.pos.x-f.x)<.6&&Math.abs(me.pos.z+3.5)<1.3&&me.pos.y<1.4)inJet=true;
+  let inJet=false;for(const f of flames)if(Math.abs(me.pos.x-f.x)<.6&&Math.abs(me.pos.z-LAYOUT.belt.az)<1.3&&me.pos.y<1.4)inJet=true;
   if(inJet&&!ACT.revamp&&flames.some(f=>f.f.visible)){burn+=dt;if(Math.random()<dt*20)puff(me.pos.clone().add(new V3(rand(-.3,.3),rand(.5,1.8),rand(-.3,.3))));
     me.mesh.traverse(o=>{if(o.isMesh&&o.material.color&&!o.material.userData.orig){o.material=o.material.clone();o.material.userData.orig=1;}if(o.isMesh&&o.material.color)o.material.color.lerp(new THREE.Color(0x1a0d06),dt*2.5);});
     if(burn>.5)die('cooked');}else burn=Math.max(0,burn-dt);
@@ -1210,7 +1214,7 @@ function cookAI(p,dt){if(p.state==='commute')return;
   if(p.state==='knead'&&p.t>.6){p.t=0;if(d.type==='dough')knead(d);else{p.state='top';p.tops=['sauce','cheese',...(p.kind==='cheese'?[]:[p.kind])];}}
   if(p.state==='top'&&p.t>1.1&&!d.busy){p.t=0;const k=p.tops.shift();if(k){if(!d.s[k]){d.busy=true;sprinkle(d,k,.6,d.pos.clone().add(new V3(0,.7,0)));k==='sauce'?squirt():k==='cheese'?shake():plop();setTimeout(()=>{d.s[k]=1;d.busy=false;d.refresh();},600);}}
     else{p.state='carry';d.heldBy=p;d.beltSeen=false;}}
-  if(p.state==='carry'&&p.t>.8){d.heldBy=null;d.pos.set(p.pos.x,BELT_Y+d.hh+.01,-3.5);d.vel.set(0,0,0);d.sleep=false;p.dough=null;p.order=null;p.state='duty';p.work=null;p.t=0;}}
+  if(p.state==='carry'&&p.t>.8){d.heldBy=null;d.pos.set(p.pos.x,BELT_Y+d.hh+.01,LAYOUT.belt.az);d.vel.set(0,0,0);d.sleep=false;p.dough=null;p.order=null;p.state='duty';p.work=null;p.t=0;}}
 // the boxer: grabs cooked pizzas off the end of the belt, boxes them, puts them on the counter
 const BOX_OUT=[[-8.2,3.75],[-3,3.75],[-3,1],[-1.2,1],[-1.2,3.0]],BOX_BACK=[[-1.2,1],[-3,1],[-3,3.75],[-8.2,3.75],[-8.2,2.4]];
 function boxerAI(p,dt){if(p.state==='commute')return;
@@ -1223,7 +1227,7 @@ function boxerAI(p,dt){if(p.state==='commute')return;
   if(p.state==='deliver'&&arrived(p)){const bx=p.carry;bx.heldBy=null;bx.pos.set(p.dropX,1.16,4.0);bx.vel.set(0,0,0);bx.sleep=false;p.carry=null;p.state='back';goTo(p,[[-1.2,1.8],...BOX_BACK],Math.PI/2);}
   if(p.state==='back'&&arrived(p))p.state='duty';}
 function updateNPCs(dt){
-  custT-=dt;if(custT<=0&&shopOpen()){custT=rand(22,40)/(1+appeal()*.05)/(isRush()?3.2:1);if(npcs.filter(n=>!n.role).length<(isRush()?13:6)){const c=spawnNPC(npcName(),true,4+rand(-1,1),28,null);if(shockReady&&Math.random()<ACT.cult)c.cultist=true;c.state='enter';goTo(c,[LAYOUT.front.lot,LAYOUT.front.inside,[3.75,7.6]]);if(Math.random()<.35)crossingCustomer(c);}}
+  custT-=dt;if(custT<=0&&shopOpen()){custT=rand(22,40)/(1+appeal()*.05)/(isRush()?3.2:1);if(npcs.filter(n=>!n.role).length<(isRush()?13:6)){const c=spawnNPC(npcName(),true,4+rand(-1,1),28,null);if(shockReady&&Math.random()<ACT.cult)c.cultist=true;c.state='enter';goTo(c,[LAYOUT.front.lot,LAYOUT.front.inside,LAYOUT.front.desk]);if(Math.random()<.35)crossingCustomer(c);}}
   if(copPending>0){copPending-=dt;if(copPending<=0)spawnCop();}
   for(let i=0;i<npcs.length;i++)for(let j=i+1;j<npcs.length;j++){const a=npcs[i],b=npcs[j];if(a.down||b.down)continue;const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz);
     if(d<.62&&d>1e-3){const push=(.62-d)*.25/d;for(const [q,s] of [[a,-1],[b,1]]){if(!q.path.length&&!q.run)continue;const nx=q.pos.x+dx*push*s,nz=q.pos.z+dz*push*s;if(!overlaps(nx,q.pos.y+.02,nz)){q.pos.x=nx;q.pos.z=nz;}}}}
@@ -1703,7 +1707,7 @@ function igniteFire(x,z,str=.3,y){if(fires.length>=36||(!fireFree&&!insideShop(x
 function killFire(f,quiet){const i=fires.indexOf(f);if(i<0)return;if(extSpray&&!quiet)achProg('fire');fires.splice(i,1);scene.remove(f.g);if(!quiet)puff(new V3(f.x,f.y+.4,f.z),0x9a9a9a);
   const d=new THREE.Mesh(new THREE.CircleGeometry(rand(.35,.55),14),new THREE.MeshBasicMaterial({color:0x14100c,transparent:true,opacity:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}));
   d.rotation.x=-Math.PI/2;d.position.set(f.x,f.y+.013,f.z);scene.add(d);decals.push(d);}
-function greaseCheck(it){if(it.type!=='pizza')return;grease++;if(Math.random()<Math.min(.45,grease*.03*ACT.greaseMul)){grease=0;igniteFire(rand(-5.6,-3),-3.5,.6,BELT_Y);
+function greaseCheck(it){if(it.type!=='pizza')return;grease++;if(Math.random()<Math.min(.45,grease*.03*ACT.greaseMul)){grease=0;igniteFire(rand(LAYOUT.belt.ovenX0+.35,LAYOUT.belt.ovenX1-.15),LAYOUT.belt.az,.6,BELT_Y);
   toast('🔥 GREASE FIRE in the oven room! Grab a fire extinguisher!');}}
 let fireSrc=null,fireGain=null;
 function updateFireSnd(){const a=AC;if(!a||!sfxBuf.fire)return;if(!fireSrc){fireSrc=a.createBufferSource();fireSrc.buffer=sfxBuf.fire;fireSrc.loop=true;fireGain=a.createGain();fireGain.gain.value=0;fireSrc.connect(fireGain).connect(a.destination);fireSrc.start();}
@@ -1796,7 +1800,7 @@ function updateChaos(dt,t){updateStory(dt,t);updateFires(dt,t);updateRats(dt,t);
     if(it.type==='ext'&&v>8&&it.charge>0&&hitAt(it,it.pos.x+it.vel.x*.03,it.pos.y,it.pos.z+it.vel.z*.03)!==null)extBurst(it);}
   for(const g of gibs){if(g.v.length()<6)continue;for(const p of paneNear(g.o.position.x,g.o.position.y,g.o.position.z,g.rad))breakPane(p,g.o.position.clone().sub(g.v));}
   // tanks on the flamethrower belt or in the jets
-  for(const it of items)if(it.type==='tank'&&!it.heldBy&&it!==held&&flames.some(f=>f.f.visible&&Math.abs(it.pos.x-f.x)<.9&&Math.abs(it.pos.z+3.5)<1.4)){it.heat=(it.heat||0)+dt;if(it.heat>.8)blowTank(it);}
+  for(const it of items)if(it.type==='tank'&&!it.heldBy&&it!==held&&flames.some(f=>f.f.visible&&Math.abs(it.pos.x-f.x)<.9&&Math.abs(it.pos.z-LAYOUT.belt.az)<1.4)){it.heat=(it.heat||0)+dt;if(it.heat>.8)blowTank(it);}
   shakeT=Math.max(0,shakeT-dt);}
 function applyShake(cam){if(shakeT>0){const s=shakeT*.35;cam.position.x+=rand(-s,s);cam.position.y+=rand(-s,s);cam.position.z+=rand(-s,s);}}
 restockTanks();restockExt();
@@ -3200,7 +3204,7 @@ function updateFireSpread(dt){fireOutT-=dt;if(fireOutT>0)return;fireOutT=2;
       if(c.g)c.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){o.material=o.material.clone();o.material.color.setHex(0x1a1714);}});toast(c.pump?'💥 The GAS PUMP blew up!':'💥 A parked car exploded!');
       if(c.pump)for(const d of PARKED)if(d.pump&&!d.dead)d.heat=5;}}}
 // customers crossing Route 9
-function crossingCustomer(c){const sx=rand(-24,30);c.pos.set(sx,0,40.6);c.crossing=true;goTo(c,[[sx,40.3],[sx,28.4],[4,24],LAYOUT.front.lot,LAYOUT.front.inside,[3.75,7.6]]);}
+function crossingCustomer(c){const sx=rand(-24,30);c.pos.set(sx,0,40.6);c.crossing=true;goTo(c,[[sx,40.3],[sx,28.4],[4,24],LAYOUT.front.lot,LAYOUT.front.inside,LAYOUT.front.desk]);}
 function carHitsPeople(c){for(const n of [...npcs]){if(n.carried||n.dead||n.role==='arson')continue;if(Math.abs(n.pos.z-c.lane)<1.15&&Math.abs(n.pos.x-c.x)<2.3&&n.pos.y<1.5){
     killNPC(n,n.pos.clone().add(new V3(0,1,0)),new V3(c.dir,0,0));n.vel.set(c.dir*13,5,(n.pos.z-c.lane)*3);n.flyT=1.2;squelch();tone(392,330,.3,'square',.05);
     toast(n.isCop?'Officer Dale got hit by a car. He\'ll live. Probably.':n.role?'Your '+n.role+' got hit by a car on the way in!':'A customer got hit by a car on Route 9!');
@@ -3401,7 +3405,7 @@ function endMontage(){if(!MONT.on)return;const f=$('fade');f.textContent='NIGHT 
   setTimeout(()=>{$('mont').classList.add('hidden');$('montTitle').classList.remove('on');$('hud').style.visibility='';MONT.scene=null;musMutedForMont=false;if(MONT.done)MONT.done();setTimeout(()=>f.classList.remove('on'),1400);},900);}
 
 // ---- ACT 2: the new pizzeria (same core layout, rebuilt clean, plus a show hall with a stage)
-const STAGE_SPOTS=[2,4,6,8,10].map(z=>({x:30.2,z,a:null}));
+const STAGE_SPOTS=[2,4,6,8,10].map(z=>({x:LAYOUT.stage.spotX,z,a:null}));
 const stageAnims=[];
 function zap(x,z,r,yMin=-1,yMax=99){const kill=[];scene.traverse(o=>{if(!o.isMesh||o.parent!==scene)return;if(o.userData.item||o.userData.npc||o.userData.build)return;const p=o.position;if(Math.hypot(p.x-x,p.z-z)<r&&p.y>yMin&&p.y<yMax)kill.push(o);});
   for(const o of kill){scene.remove(o);for(let i=colliders.length-1;i>=0;i--)if(colliders[i].mesh===o)colliders.splice(i,1);const ci=camBlockers.indexOf(o);if(ci>=0)camBlockers.splice(ci,1);const wi=wallMeshes.indexOf(o);if(wi>=0)wallMeshes.splice(wi,1);}return kill.length;}
@@ -3618,8 +3622,8 @@ function buildAct2Hard(){
   const g=new THREE.Group();const slab=new THREE.Mesh(new THREE.BoxGeometry(.08,2.6,1.5),sm);slab.position.y=1.3;g.add(slab);
   for(let k=0;k<5;k++){const r=new THREE.Mesh(new THREE.BoxGeometry(.1,.05,1.5),sm);r.position.y=.3+k*.5;g.add(r);}
   const st=new THREE.Mesh(new THREE.BoxGeometry(.1,.16,1.5),stripe);st.position.y=.1;g.add(st);
-  g.position.set(-12,2.55,-9.75);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);N2.doorMesh=g;
-  N2.doorCol={min:new V3(-12.12,0,-10.5),max:new V3(-11.88,2.6,-9),nonav:true};
+  const OD=LAYOUT.officeDoor;g.position.set(OD.x,2.55,OD.z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);N2.doorMesh=g;
+  N2.doorCol={min:new V3(OD.x-.12,0,OD.z0),max:new V3(OD.x+.12,2.6,OD.z1),nonav:true};
   station('odoor','Office door (Q)',proxy(.3,.5,1.5,-11.8,2.2,-9.75));
   // door button inside the office, on the wall by the doorway
   const plate=new THREE.Mesh(new THREE.BoxGeometry(.03,.42,.3),M({color:0x2a2a2e,roughness:.5,metalness:.6}));plate.position.set(-12.165,1.3,-10.85);scene.add(plate);
@@ -3659,18 +3663,18 @@ function beginNight2(){if(ACT.two&&!ACT.revamp&&clk.day>=10)setTimeout(()=>{if(c
   else objective('Survive until 6 AM. Watch the power.');}
 function restartNight2(){ventReset();N2.fails++;clk.min=0;updateShift.m=-1;hudClock();beginNight2();if(N2.out)powerBack();d5Flash("THEY GOT YOU",'NIGHT '+clk.day+' starts over · attempt '+(N2.fails+1),2800);N2.restart=true;}
 function sendHome(a,instant){if(!a.n)a.n={st:'stage',w:0,path:[]};const g=a.c.g,n=a.n;n.path=[];n.closedT=0;n.boost=0;
-  if(instant){g.position.set(a.sp.x,a.sp.x>28.2?.6:0,a.sp.z);g.rotation.set(0,-Math.PI/2,0);n.st='stage';n.w=pause2(a)*.6;return;}
-  walk2(a,a.sp.x>28.2?27.4:a.sp.x,a.sp.z);n.st='back';}
+  const SG=LAYOUT.stage;if(instant){g.position.set(a.sp.x,a.sp.x>SG.edge?SG.top:0,a.sp.z);g.rotation.set(0,-Math.PI/2,0);n.st='stage';n.w=pause2(a)*.6;return;}
+  walk2(a,a.sp.x>SG.edge?SG.front:a.sp.x,a.sp.z);n.st='back';}
 function pause2(a){const base=({a_bob:14,a_duck:12,a_mayor:22,a_tom:18,a_man:5})[aid(a)]||14;return rand(base*.6,base*1.3)*Math.max(.45,1-Math.max(0,clk.day-8)*.1);}
 const speed2=a=>2.5*(({a_bob:1.05,a_duck:1.2,a_mayor:.95,a_tom:.9,a_man:1.4})[aid(a)]||1)*(a.n.boost>0?1.6:1)*(N2.out?1.35:1);
 const R2={hall:[25.5,6],arch:[16.4,6],dining:[7,7.8],back:[-4,-9.6],door:[-10.95,-9.75],till:[3.75,3.3]};
 const ROUTE2=['hall','arch','dining','back','door'];
-function walk2(a,x,z){const g=a.c.g;let sx=g.position.x,sz=g.position.z;const pre=[];if(sx>28.2&&sz>0&&sz<12){pre.push([27.4,sz]);sx=27.4;}
+function walk2(a,x,z){const g=a.c.g;let sx=g.position.x,sz=g.position.z;const pre=[],SG=LAYOUT.stage;if(sx>SG.edge&&sz>0&&sz<12){pre.push([SG.front,sz]);sx=SG.front;}
   const p=navPath(sx,sz,x,z)||[[x,z]];a.n.path=[...pre,...p].map(q=>new V3(q[0],0,q[1]));}
 function move2(a,dt,sp){const g=a.c.g,P=a.n.path;if(!P.length)return true;const tg=P[0],dx=tg.x-g.position.x,dz=tg.z-g.position.z,d=Math.hypot(dx,dz);
   if(d<.1){P.shift();return !P.length;}const s=Math.min(d,sp*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;
-  const on=g.position.x>28.25&&g.position.x<32&&g.position.z>.2&&g.position.z<11.8;a.wt=(a.wt||0)+dt*sp;
-  g.position.y=(on?.6:0)+Math.abs(Math.sin(a.wt*5.5))*.07;let yaw=Math.atan2(dx,dz),dr=yaw-g.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));g.rotation.y+=dr*Math.min(1,dt*8);g.rotation.z=Math.sin(a.wt*5.5)*.06;
+  const SG=LAYOUT.stage,on=g.position.x>SG.edge+.05&&g.position.x<SG.x1&&g.position.z>SG.z0&&g.position.z<SG.z1;a.wt=(a.wt||0)+dt*sp;
+  g.position.y=(on?SG.top:0)+Math.abs(Math.sin(a.wt*5.5))*.07;let yaw=Math.atan2(dx,dz),dr=yaw-g.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));g.rotation.y+=dr*Math.min(1,dt*8);g.rotation.z=Math.sin(a.wt*5.5)*.06;
   return false;}
 const _sv=new V3();
 function seen2(a){const g=a.c.g;_sv.set(g.position.x,1.4,g.position.z);
@@ -3730,7 +3734,7 @@ function updateAnim2(a,dt){if(!a.n)sendHome(a,true);const n=a.n,g=a.c.g,id=aid(a
     case 'rush':if(move2(a,dt,sp*2.4)){n.st='door';n.doorT=2.2;n.closedT=0;}break;
     case 'hunt':n.give-=dt;n.huntT-=dt;if(n.huntT<=0&&me){n.huntT=.3;walk2(a,me.pos.x,me.pos.z);}move2(a,dt,sp*1.75);if(n.give<=0&&id!=='a_man')sendHome(a);break;
     case 'steal':n.stealT+=dt;g.rotation.y=Math.PI;if(n.stealT>4){n.stealT=0;addMoney(-6);playSfx('cash',.4,.7);toast2('tom','💸 Entrepreneur Tom is in the till! -$6 a grab. ZAP him on CAM 2.',10);}n.leave-=dt;if(n.leave<=0)sendHome(a);break;
-    case 'back':if(move2(a,dt,sp*1.2)){g.position.set(a.sp.x,a.sp.x>28.2?.6:0,a.sp.z);g.rotation.set(0,-Math.PI/2,0);n.st='stage';n.w=pause2(a)*1.2;}break;
+    case 'back':if(move2(a,dt,sp*1.2)){g.position.set(a.sp.x,a.sp.x>LAYOUT.stage.edge?LAYOUT.stage.top:0,a.sp.z);g.rotation.set(0,-Math.PI/2,0);n.st='stage';n.w=pause2(a)*1.2;}break;
     case 'stun':n.stun-=dt;g.rotation.z=Math.sin(performance.now()*.05)*.12;if(n.stun<=0){g.rotation.z=0;sendHome(a);n.boost=6;}break;}
   // too close to the player (anywhere but behind a closed office door) = caught
   if(lethal(a)&&alive&&me&&!N2.scare&&['go','hold','hunt','door','rush'].includes(n.st)){const d=Math.hypot(me.pos.x-g.position.x,me.pos.z-g.position.z);if(d<1.05&&!(playerInOffice()&&N2.door))jumpscare(a);}}

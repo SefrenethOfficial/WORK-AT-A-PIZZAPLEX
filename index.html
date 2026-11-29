@@ -2978,7 +2978,7 @@ function shootMan(a,pt){for(let i=0;i<5;i++)puff(pt.clone().add(new V3(rand(-.2,
 function fireGun(){if(gunCD.t>0)return;if(ammo<=0){tone(900,800,.04,'square',.03);toast('Click. Out of ammo (buy more in the shop)');gunCD.t=.3;return;}
   ammo--;gunCD.t=.42;const f=forward();const from=me.pos.clone().addScaledVector(f,.9).add(new V3(0,1.42,0));
   aimRay.setFromCamera(mouse,camera);aimRay.far=60;const dir=aimRay.ray.direction.clone();
-  const targets=[...npcs.map(n=>n.mesh),...items.filter(i=>i.type==='tank'&&!i.heldBy).map(i=>i.mesh),...panes.filter(p=>!p.broken).map(p=>p.mesh),...rats.map(r=>r.g),...camBlockers,...arsonists.filter(a=>a.can).map(a=>a.can),...manTargets()];
+  const targets=[...npcs.map(n=>n.mesh),...items.filter(i=>i.type==='tank'&&!i.heldBy).map(i=>i.mesh),...panes.filter(p=>!p.broken).map(p=>p.mesh),...rats.map(r=>r.g),...camBlockers,...arsonists.filter(a=>a.can).map(a=>a.can),...manTargets(),...ventTargets()];
   const hits=aimRay.intersectObjects(targets,true).filter(h=>h.point.distanceTo(camera.position)>.4&&!(me.mesh===h.object||isChildOf(h.object,me.mesh)));
   const h=hits[0];const to=h?h.point.clone():aimRay.ray.origin.clone().addScaledVector(dir,60);
   const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([from,to]),new THREE.LineBasicMaterial({color:0xfff0a0,transparent:true,opacity:.9}));scene.add(ln);tracers.push({ln,t:.07});
@@ -2992,6 +2992,7 @@ function fireGun(){if(gunCD.t>0)return;if(ammo<=0){tone(900,800,.04,'square',.03
   const pn=panes.find(p=>p.mesh===o);if(pn){breakPane(pn,from);return;}
   const ar=arsonists.find(a=>a.can&&isChildOf(o,a.can));if(ar){canBurst(ar);return;}
   const man=stageAnims.find(a=>manTargets().includes(a.c.g)&&isChildOf(o,a.c.g));if(man){shootMan(man,h.point);return;}
+  if(ventShot(o,h.point))return;
   puff(h.point,0x8a8a80);}
 const isChildOf=(o,p)=>{while(o){if(o===p)return true;o=o.parent;}return false;};
 function killNPC(p,point,dir){p.down=true;p.dead=true;p.shock=0;p.path=[];p.state='dead';p.vel.set(0,0,0);
@@ -3601,7 +3602,7 @@ const powerNight=()=>ACT.two&&clk.night&&clk.day>=7&&!MONT.scene;
 const playerInOffice=()=>me&&me.pos.x>-15.1&&me.pos.x<-11.95&&me.pos.z>-12&&me.pos.z<-8.5;
 const toast2=(k,msg,gap=8)=>{const n=performance.now();if((N2.toastT[k]||0)>n)return;N2.toastT[k]=n+gap*1000;toast(msg);};
 function animActive(a){const id=aid(a);if(!powerNight()||N2.scareDone)return false;if(id==='a_man')return clk.day>=8;if(id==='a_mayor')return clk.day>=9;return clk.day>=8;}
-const lethal=a=>aid(a)!=='a_tom';
+const lethal=a=>a.def.id!=='a_tom';
 
 // ---- the office door (a steel shutter in the doorway at x=-12, z -10.5..-9) + the generator in PARTS & SERVICE
 function buildAct2Hard(){
@@ -3649,7 +3650,7 @@ function beginNight2(){N2.hadOut=false;N2.power=100;N2.music=100;N2.lure=null;N2
   else if(clk.day===8)objective('FREE-ROAM MODE is on. Watch the cameras. Close the office door (Q) when something is outside it. LURE pulls Ducky away, ZAP stuns them. Survive until 6 AM.');
   else if(clk.day===9&&stageAnims.some(a=>aid(a)==='a_mayor'))objective('Keep the MAYOR\'S MUSIC BOX wound (hold W on the cameras). If it runs out he comes straight for you.');
   else objective('Survive until 6 AM. Watch the power.');}
-function restartNight2(){N2.fails++;clk.min=0;updateShift.m=-1;hudClock();beginNight2();if(N2.out)powerBack();d5Flash("THEY GOT YOU",'NIGHT '+clk.day+' starts over · attempt '+(N2.fails+1),2800);N2.restart=true;}
+function restartNight2(){ventReset();N2.fails++;clk.min=0;updateShift.m=-1;hudClock();beginNight2();if(N2.out)powerBack();d5Flash("THEY GOT YOU",'NIGHT '+clk.day+' starts over · attempt '+(N2.fails+1),2800);N2.restart=true;}
 function sendHome(a,instant){if(!a.n)a.n={st:'stage',w:0,path:[]};const g=a.c.g,n=a.n;n.path=[];n.closedT=0;n.boost=0;
   if(instant){g.position.set(a.sp.x,a.sp.x>28.2?.6:0,a.sp.z);g.rotation.set(0,-Math.PI/2,0);n.st='stage';n.w=pause2(a)*.6;return;}
   walk2(a,a.sp.x>28.2?27.4:a.sp.x,a.sp.z);n.st='back';}
@@ -3706,6 +3707,7 @@ function updateAnim2(a,dt){if(!a.n)sendHome(a,true);const n=a.n,g=a.c.g,id=aid(a
   if(clk.night&&id!=='a_man'&&n.st!=='stage'&&n.st!=='back'&&n.st!=='stun'&&!N2.scare)for(const it of items){if(it.type!=='tank'||it===held||it.heldBy||it.vel.length()<3)continue;
     if(Math.hypot(it.pos.x-g.position.x,it.pos.z-g.position.z)<1&&it.pos.y<2.6){it.vel.multiplyScalar(-.3);n.path=[];n.st='stun';n.stun=1.4;n.boost=0;
       if(!playSfx('stunScream',.9))noise(.6,1200,.4,.8);shakeT=Math.max(shakeT,.3);toast2('stun'+id,'💥 '+a.def.name+' got hit and ran back to the stage!',4);break;}}
+  if(VENTERS.includes(a.def.id)&&['stage','go2v','vent','grate','retreat'].includes(n.st)){ventBrain(a,dt,sp);return;}
   if(id==='a_man'&&n.st!=='stage'&&n.st!=='back'&&seen2(a))return; // he only moves when nobody is looking
   switch(n.st){
     case 'stage':n.w-=dt;if(n.w<=0){if(id==='a_tom'){walk2(a,...R2.till);n.goal='till';}else{n.node=0;n.goal=ROUTE2[0];walk2(a,...R2[n.goal]);}n.st='go';odd(25);}break;
@@ -3840,7 +3842,68 @@ function updateMusicBox(){const a=AC;if(!a||!sfxBuf.musicbox)return;const mayor=
   if(!MBOX.src){MBOX.src=a.createBufferSource();MBOX.src.buffer=sfxBuf.musicbox;MBOX.src.loop=true;MBOX.g=a.createGain();MBOX.g.gain.value=0;MBOX.src.connect(MBOX.g).connect(a.destination);MBOX.src.start();}
   const vol=on?((camMode||playerInOffice())?.42:.2)*(musMuted?0:1):0;MBOX.g.gain.setTargetAtTime(vol,a.currentTime,.25);
   MBOX.src.playbackRate.setTargetAtTime(on?.72+.28*Math.min(1,N2.music/35):1,a.currentTime,.3);}
-function updateAct2Hard(dt,t){updateMusicBox();if(!ACT.two||!me)return;if(!N2.doorMesh)buildAct2Hard();
+// ================================================================ VENTS (new pizzeria)
+// A crawlspace runs from a grate in the SHOW HALL to a grate in the office. The Salesman and the Statesman use it at night.
+// You can crawl in it too (E at a grate). Stop them at the office grate by shining the flashlight at it; the Salesman also stops for a bullet.
+const VENTERS=['a_tom2','a_mayor2'];
+const TUBE={x0:200,z:200,L:30};const OG={x:-12.6,z:-8.68,ex:-12.6,ez:-9.3},FG={x:24,z:.02,ex:24,ez:.95};
+const VENT={in:false,built:false,eyes:null,clankT:0};
+function buildVents(){if(VENT.built)return;VENT.built=true;
+  const metal=M({color:0x5b6168,roughness:.55,metalness:.7}),dark=M({color:0x24272b,roughness:.7,metalness:.5});
+  const {x0,z,L}=TUBE;const W=1.3,Hh=1.2;
+  box(L+.4,.06,W+.2,metal,x0+L/2,-.06,z,{solid:false});box(L+.4,.06,W+.2,metal,x0+L/2,Hh,z,{solid:false});
+  box(L+.4,Hh,.06,metal,x0+L/2,0,z-W/2,{solid:false});box(L+.4,Hh,.06,metal,x0+L/2,0,z+W/2,{solid:false});
+  box(.06,Hh,W,dark,x0-.15,0,z,{solid:false});box(.06,Hh,W,dark,x0+L+.15,0,z,{solid:false});
+  for(let u=1;u<L;u+=2){box(.08,.06,W,dark,x0+u,Hh-.06,z,{solid:false,cast:false});box(.08,.04,W,dark,x0+u,0,z,{solid:false,cast:false});}
+  // dim red emergency strips (no real lights, so nothing recompiles)
+  for(const u of [6,15,24]){const m=new THREE.Mesh(new THREE.BoxGeometry(.4,.03,.05),new THREE.MeshBasicMaterial({color:0x5a0808}));m.position.set(x0+u,Hh-.04,z-W/2+.05);scene.add(m);}
+  // the grates
+  const grate=(x,z,ry)=>{const g=new THREE.Group();const fr=new THREE.Mesh(new THREE.BoxGeometry(.9,.62,.04),dark);g.add(fr);
+    const back=new THREE.Mesh(new THREE.PlaneGeometry(.8,.52),new THREE.MeshBasicMaterial({color:0x020202}));back.position.z=.025;g.add(back);
+    for(let i=0;i<7;i++){const sl=new THREE.Mesh(new THREE.BoxGeometry(.8,.025,.03),metal);sl.position.set(0,-.24+i*.08,.045);g.add(sl);}
+    g.position.set(x,.45,z);g.rotation.y=ry;scene.add(g);return g;};
+  grate(OG.x,OG.z,Math.PI);grate(FG.x,FG.z,0);
+  station('vent','Vent: E to crawl in',proxy(.9,.62,.3,OG.x,.14,OG.z-.12));station('vent','Vent: E to crawl in',proxy(.9,.62,.3,FG.x,.14,FG.z+.12));
+  // eyes that show up in the office grate
+  const e=new THREE.Group();for(const dx of [-.12,.12]){const m=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),new THREE.MeshBasicMaterial({color:0xfff2c0}));m.position.set(dx,0,0);e.add(m);}
+  e.position.set(OG.x,.52,OG.z-.07);e.visible=false;scene.add(e);VENT.eyes=e;}
+const tubePos=u=>new V3(TUBE.x0+u,0,TUBE.z);
+function ventReset(){for(const a of stageAnims)unsquash(a.c.g);if(VENT.in){VENT.in=false;if(me)me.mesh.visible=true;}if(VENT.eyes)VENT.eyes.visible=false;}
+// the player
+function nearGrate(){if(!me||VENT.in||!ACT.two)return null;if(Math.hypot(me.pos.x-OG.x,me.pos.z-OG.z)<1.4)return 'o';if(Math.hypot(me.pos.x-FG.x,me.pos.z-FG.z)<1.4)return 'f';return null;}
+addEventListener('keydown',e=>{if(e.code!=='KeyE'||e.repeat||!G.active||!me||!alive||uiBusy()||N2.scare)return;
+  if(VENT.in){const u=me.pos.x-TUBE.x0;if(u<1.6){ventExit('o');}else if(u>TUBE.L-1.6){ventExit('f');}else toast2('vent','Crawl to either end to get out (W/S).',3);e.stopImmediatePropagation();return;}
+  const g=nearGrate();if(!g||tool||heldGib)return;if(held&&held.type!=='gun'){toast2('ventfull','Put that down first (you can bring the revolver).',3);e.stopImmediatePropagation();return;}e.stopImmediatePropagation();buildVents();VENT.in=true;const u=g==='o'?.6:TUBE.L-.6;me.pos.copy(tubePos(u));me.vel.set(0,0,0);me.mesh.visible=false;
+  G.yaw=g==='o'?-Math.PI/2:Math.PI/2;G.pitch=0;noise(.4,500,1,.4);tone(140,90,.25,'square',.05);toast2('ventin','🕳 In the vent. W/S to crawl, E at either end to climb out. Use your flashlight.',6);},true);
+function ventExit(w){VENT.in=false;me.mesh.visible=true;const g=w==='o'?OG:FG;me.pos.set(g.ex,0,g.ez);me.vel.set(0,0,0);G.yaw=w==='o'?Math.PI:0;noise(.4,500,1,.4);tone(90,140,.25,'square',.05);}
+function ventMove(dt){const w=playerWish();me.pos.x=clamp(me.pos.x+w.x*1.7*dt,TUBE.x0+.3,TUBE.x0+TUBE.L-.3);me.pos.z=clamp(me.pos.z+w.z*1.2*dt,TUBE.z-.35,TUBE.z+.35);me.pos.y=0;me.vel.set(0,0,0);
+  if(Math.hypot(w.x,w.z)>.1){VENT.clankT-=dt;if(VENT.clankT<=0){VENT.clankT=rand(.45,.7);noise(.08,rand(300,520),1,.16);}}}
+function ventCamera(){if(!VENT.in||!me||N2.scare)return;G.dist=G.distT=0;camera.position.set(me.pos.x,.62+Math.sin(performance.now()/180)*.015,me.pos.z);
+  const cp=Math.cos(G.pitch);camera.lookAt(camera.position.x-Math.sin(G.yaw)*cp,camera.position.y+Math.sin(G.pitch),camera.position.z-Math.cos(G.yaw)*cp);}
+// is the flashlight shining at the office grate?
+function flashOnGrate(){if(FLASH.intensity<=0||!playerInOffice()&&!SEAT.on)return false;const d=new V3();camera.getWorldDirection(d);
+  const to=new V3(OG.x-camera.position.x,.5-camera.position.y,OG.z-camera.position.z);const L=to.length();if(L>7)return false;return d.angleTo(to.normalize())<.32;}
+// the animatronics
+function ventBrain(a,dt,sp){const n=a.n,g=a.c.g;buildVents();
+  switch(n.st){
+    case 'stage':n.w-=dt;if(n.w<=0){walk2(a,FG.ex,FG.ez);n.st='go2v';odd(25);}break;
+    case 'go2v':if(move2(a,dt,sp)){n.st='vent';n.u=TUBE.L-.5;n.flash=0;noise(.5,400,1,.3);}break;
+    case 'vent':n.u-=dt*sp*.5;placeInTube(a);if(n.u<=0){n.st='grate';n.gT=a.def.id==='a_tom2'?rand(3,4.2):rand(4,5.5);n.flash=0;}
+      if(n.u<12){VENT.clankT2=(VENT.clankT2||0)-dt;if(VENT.clankT2<=0){VENT.clankT2=rand(.6,1.3);noise(.12,rand(280,420),1,Math.max(.04,.28-n.u*.02));}}break;
+    case 'grate':n.gT-=dt;placeInTube(a);if(VENT.eyes)VENT.eyes.visible=true;
+      if(flashOnGrate()){n.flash+=dt;if(n.flash>.9){ventRetreat(a,'The light scared it back down the vent.');break;}}
+      if(n.gT<=0){if(VENT.eyes)VENT.eyes.visible=false;unsquash(g);g.position.set(OG.ex,0,OG.ez);if(playerInOffice()||SEAT.on){jumpscare(a);}else{n.st='hunt';n.huntT=0;n.give=25;}}break;
+    case 'retreat':n.u+=dt*4;placeInTube(a);if(n.u>=TUBE.L){unsquash(g);sendHome(a,true);n.w=pause2(a)*1.5;}break;}
+  if(n.st!=='grate'&&VENT.eyes&&!stageAnims.some(q=>q.n&&q.n.st==='grate'))VENT.eyes.visible=false;
+  // meeting one in the crawlspace
+  if((n.st==='vent'||n.st==='grate')&&VENT.in&&alive&&!N2.scare&&Math.abs(me.pos.x-g.position.x)<.9){unsquash(g);jumpscare(a);}}
+const unsquash=g=>{if(g.userData.sy!=null){g.scale.y=g.userData.sy;g.userData.sy=null;}};
+function placeInTube(a){const g=a.c.g,u=clamp(a.n.u,0,TUBE.L);g.position.copy(tubePos(u));g.position.y=.05;if(g.userData.sy==null)g.userData.sy=g.scale.y;g.scale.y=g.userData.sy*.6;g.rotation.set(0,a.n.st==='retreat'?Math.PI/2:-Math.PI/2,0);}
+function ventRetreat(a,msg){a.n.st='retreat';if(VENT.eyes)VENT.eyes.visible=false;playSfx('stunScream',.5,1.3)||noise(.5,1200,.4,.5);toast2('ventback',msg,4);}
+function ventTargets(){if(!ACT.two||!clk.night)return [];const out=[];for(const a of stageAnims)if(a.def.id==='a_tom2'&&a.n&&(a.n.st==='vent'||a.n.st==='grate')){out.push(a.c.g);if(a.n.st==='grate'&&VENT.eyes)out.push(VENT.eyes);}return out;}
+function ventShot(o,pt){for(const a of stageAnims){if(a.def.id!=='a_tom2'||!a.n||(a.n.st!=='vent'&&a.n.st!=='grate'))continue;
+    if(isChildOf(o,a.c.g)||(a.n.st==='grate'&&VENT.eyes&&isChildOf(o,VENT.eyes))){for(let i=0;i<4;i++)puff(pt.clone().add(new V3(rand(-.15,.15),rand(-.15,.15),rand(-.15,.15))),0x333333);ventRetreat(a,'You shot the Salesman. He scrambled back down the vent.');return true;}}return false;}
+function updateAct2Hard(dt,t){updateMusicBox();if(!ACT.two||!me)return;buildVents();if(!N2.doorMesh)buildAct2Hard();
   const key=clk.night?'n'+clk.day:'d'+clk.day;if(key!==N2.key){N2.key=key;if(clk.night&&clk.day>=7)beginNight2();else{N2.out=false;setDoor(false,true);for(const a of stageAnims)sendHome(a,true);}}
   updateBombs(dt);updateScare(dt);hud2();if(N2.doorMesh){const ty=N2.door?0:2.55,y=N2.doorMesh.position.y;N2.doorMesh.position.y=y+(ty-y)*Math.min(1,dt*14);}
   if(!clk.night){ // day threats
@@ -4177,7 +4240,7 @@ addEventListener('keydown',e=>{if(e.code==='KeyT'&&G.active&&(!uiBusy()||SEAT.on
 const ANX={v:0,last:0,src:null,g:null,el:null,ctx:null,img:null,t:0,out:false};
 {const c=document.createElement('canvas');c.width=160;c.height=90;c.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;z-index:14;image-rendering:pixelated;pointer-events:none;opacity:0';document.body.appendChild(c);
   ANX.el=c;ANX.ctx=c.getContext('2d');ANX.img=ANX.ctx.createImageData(160,90);}
-const indoors=()=>me&&TILE_REGIONS().some(([a,b,c,d])=>me.pos.x>a-.4&&me.pos.x<b+.4&&me.pos.z>c-.4&&me.pos.z<d+.4);
+const indoors=()=>me&&(VENT.in||false)||me&&TILE_REGIONS().some(([a,b,c,d])=>me.pos.x>a-.4&&me.pos.x<b+.4&&me.pos.z>c-.4&&me.pos.z<d+.4);
 function updateAnxiety(){const now=performance.now(),dt=Math.min(.1,(now-(ANX.last||now))/1000);ANX.last=now;
   const out=clk.night&&G.active&&me&&alive&&!uiBusy()&&!SEAT.on&&!ANX.out&&!indoors();
   ANX.v=out?Math.min(100,ANX.v+dt*100/22):Math.max(0,ANX.v-dt*30); // ~22 s outside to pass out
@@ -4189,7 +4252,7 @@ function updateAnxiety(){const now=performance.now(),dt=Math.min(.1,(now-(ANX.la
   if(out&&k>.3)toast2?.('anx','😰 You shouldn\'t be out here at night. Get back inside.',10);
   if(ANX.v>=100&&!ANX.out){ANX.out=true;const f=$('fade');f.textContent='';f.classList.add('on');noise(.8,2000,.4,.5);if(held)dropFront(held,0);
     setTimeout(()=>{if(me){me.pos.set(-13.4,0,-9.8);me.vel.set(0,0,0);}ANX.v=0;ANX.el.style.opacity=0;f.classList.remove('on');ANX.out=false;toast('You passed out. You woke up in the office.');},2200);}}
-function updateLockAndFlash(){updateAnxiety();
+function updateLockAndFlash(){updateAnxiety();ventCamera();
   // nights are first person only
   {const fp=clk.night&&G.active&&me&&!BP.on&&!SEAT.on&&!MONT.on;if(fp){G.distT=0;updateLockAndFlash.was=true;}else if(updateLockAndFlash.was&&!clk.night){updateLockAndFlash.was=false;G.distT=6.5;}}const lk=document.pointerLockElement===canvas;if(lk&&!fpLockWanted())document.exitPointerLock();
   const ch=$('crosshair');if(ch)ch.style.display=lk?'block':'none';
@@ -4496,7 +4559,7 @@ let last=performance.now(),t=0;
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000)*(window.__TS||1);last=now;t+=dt;
   if(MONT.scene){if(MONT.on)updateMontage(dt);updateMusic();if(MONT.scene)renderer.render(MONT.scene,MONT.cam);return;}
   updateWorld(dt,t);
-  if(me){if(G.active&&alive&&!uiBusy())step(me,playerWish(),dt);else{me.vel.x=me.vel.z=0;step(me,{x:0,z:0},dt);}
+  if(me){if(VENT.in&&alive&&G.active)ventMove(dt);else if(G.active&&alive&&!uiBusy())step(me,playerWish(),dt);else{me.vel.x=me.vel.z=0;step(me,{x:0,z:0},dt);}
     playerHazards(dt);updateDeath(dt);updateGrinder(dt);updateFlaps(dt);updateChaos(dt,t);updateNPCs(dt);updateShift(dt);for(const p of people)animate(p,dt,t);if(creep)creep.mesh.userData.head.rotation.z=.28;npcCarry();updateShockFX(dt,t);updateItems(dt);updateCamera(dt);applyShake(camera);if(!alive)me.mesh.visible=false;
     const a=areaAt(me.pos);if(a!==area){area=a;$('area').textContent=a;$('area').style.opacity=1;clearTimeout(loop.at);loop.at=setTimeout(()=>$('area').style.opacity=0,2500);}
     $('crosshair').style.display='none';if(G.active&&!uiBusy()){G.yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*dt*2.2;}}
@@ -4504,7 +4567,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   updateCams(dt,t);updateBP(dt,t);updateMusic();if(INTRO.on)renderIntro(dt);else if((me||loop.title.classList.contains('hidden'))&&!(MG.on&&!(me&&alive)))seatRender(dt);}
 loop.title=$('title');
 requestAnimationFrame(loop);
-window.__ST={get FLASH(){return FLASH},ACH,ach:id=>ach(id),INTRO,knock:(n,s)=>knockDown(n,s),carry:n=>carryNPC(n),grind:n=>grindNPC(n),insertCoin:()=>insertCoin(),SE,set doorLocked(v){doorLocked=v},GOT,openGOT:()=>openGOT(),SEAT,MG,openMG:()=>openMG(),closeMG:()=>closeMG(),spawnBandit:()=>spawnBandit(),spawnRobber:()=>spawnRobber(),get builds(){return builds},placeDef:(id,x,z,r)=>placeBuild(CATALOG.defence.find(d=>d.id===id),x,z,r||0),defOk:(id,x,z)=>placeOk(CATALOG.defence.find(d=>d.id===id),x,z,0),tileOk:(x,z)=>placeOk(CATALOG.floors[0],x,z,0),placeTile:(x,z)=>placeBuild(CATALOG.floors[1],x,z,0),N2,bombs,get powerNight(){return powerNight()},spawnBomber:()=>spawnBomber(),spawnInspector:()=>spawnInspector(),plantBomb:(x,z,f)=>plantBomb(x,z,f),setDoor:v=>setDoor(v),refuel:()=>refuel(),camZap:()=>camZap(),camLure:()=>camLure(),jumpscare:i=>jumpscare(stageAnims[i]),messCount:()=>messCount(),get arsonists(){return arsonists},saveData:()=>saveData(),applySave:d=>applySave(d),saveGame:()=>saveGame(),readSave:()=>readSave(),get D5(){return D5},day5Live:()=>day5Live(),die:k=>die(k),respawn:()=>respawn(),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),igniteAnywhere:(x,z)=>fireAnywhere(()=>igniteFire(x,z,.9)),glitch:i=>glitch(stageAnims[i]),foodFight:r=>foodFight(r),PARKED,crossingCustomer:c=>crossingCustomer(c),get fight(){return LIFE.fight},carryNPC:n=>carryNPC(n),releaseNPC:s=>releaseNPC(s),get heldNPC(){return heldNPC},hitNPC:(n)=>hitNPC(n,null,'x'),serveTo:p=>serveTo(p),setHeld:it=>{held=it;},puddles,knockDown:(n,s)=>knockDown(n,s,null),setNight:n=>setNight(n),spawnNPC:(...a)=>spawnNPC(...a),get creep(){return creep},get tut(){return tut},set tut(v){tut=v},get door(){return doorLocked},set door(v){doorLocked=v},get cop(){return cop},get shopTab(){return shopTab},WAITS,SLOTS,ACT,arsonists,stageAnims,STAGE_SPOTS,storyMorning,startFinale,startMontage,buildAct2,spawnArsonist,placeAnim,ANIMS,MAN_DEF,acceptMan,deliverMan,get ammo(){return ammo},set ammo(v){ammo=v},get MONT(){return MONT},talkCopGun,installSprinklers,sprinklerHeads,clk,setDay:(d)=>{clk.day=d;},addMoney:(v)=>addMoney(v),get money(){return money},rival,notes,readNote,fireGun,openShop,renderShop,setShopTab:(t)=>{shopTab=t;},shopTabs,updateMontage};
+window.__ST={get FLASH(){return FLASH},get anims(){return stageAnims},get VENT(){return VENT},ACH,ach:id=>ach(id),INTRO,knock:(n,s)=>knockDown(n,s),carry:n=>carryNPC(n),grind:n=>grindNPC(n),insertCoin:()=>insertCoin(),SE,set doorLocked(v){doorLocked=v},GOT,openGOT:()=>openGOT(),SEAT,MG,openMG:()=>openMG(),closeMG:()=>closeMG(),spawnBandit:()=>spawnBandit(),spawnRobber:()=>spawnRobber(),get builds(){return builds},placeDef:(id,x,z,r)=>placeBuild(CATALOG.defence.find(d=>d.id===id),x,z,r||0),defOk:(id,x,z)=>placeOk(CATALOG.defence.find(d=>d.id===id),x,z,0),tileOk:(x,z)=>placeOk(CATALOG.floors[0],x,z,0),placeTile:(x,z)=>placeBuild(CATALOG.floors[1],x,z,0),N2,bombs,get powerNight(){return powerNight()},spawnBomber:()=>spawnBomber(),spawnInspector:()=>spawnInspector(),plantBomb:(x,z,f)=>plantBomb(x,z,f),setDoor:v=>setDoor(v),refuel:()=>refuel(),camZap:()=>camZap(),camLure:()=>camLure(),jumpscare:i=>jumpscare(stageAnims[i]),messCount:()=>messCount(),get arsonists(){return arsonists},saveData:()=>saveData(),applySave:d=>applySave(d),saveGame:()=>saveGame(),readSave:()=>readSave(),get D5(){return D5},day5Live:()=>day5Live(),die:k=>die(k),respawn:()=>respawn(),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),igniteAnywhere:(x,z)=>fireAnywhere(()=>igniteFire(x,z,.9)),glitch:i=>glitch(stageAnims[i]),foodFight:r=>foodFight(r),PARKED,crossingCustomer:c=>crossingCustomer(c),get fight(){return LIFE.fight},carryNPC:n=>carryNPC(n),releaseNPC:s=>releaseNPC(s),get heldNPC(){return heldNPC},hitNPC:(n)=>hitNPC(n,null,'x'),serveTo:p=>serveTo(p),setHeld:it=>{held=it;},puddles,knockDown:(n,s)=>knockDown(n,s,null),setNight:n=>setNight(n),spawnNPC:(...a)=>spawnNPC(...a),get creep(){return creep},get tut(){return tut},set tut(v){tut=v},get door(){return doorLocked},set door(v){doorLocked=v},get cop(){return cop},get shopTab(){return shopTab},WAITS,SLOTS,ACT,arsonists,stageAnims,STAGE_SPOTS,storyMorning,startFinale,startMontage,buildAct2,spawnArsonist,placeAnim,ANIMS,MAN_DEF,acceptMan,deliverMan,get ammo(){return ammo},set ammo(v){ammo=v},get MONT(){return MONT},talkCopGun,installSprinklers,sprinklerHeads,clk,setDay:(d)=>{clk.day=d;},addMoney:(v)=>addMoney(v),get money(){return money},rival,notes,readNote,fireGun,openShop,renderShop,setShopTab:(t)=>{shopTab=t;},shopTabs,updateMontage};
 window.__PZ={Item,SLOTS,wallMeshes,paintMats,get paintHover(){return paintHover},fires,rats,panes,igniteFire:(x,z,s)=>igniteFire(x,z,s),spawnRat,blowTank,explode,get grease(){return grease},set grease(v){grease=v},get extSpray(){return extSpray},navPath:(a,b,c,d)=>navPath(a,b,c,d),NAV,inv,openShop,closeShop,get musCur(){return musCur},get musLoaded(){return Object.keys(musBuf)},secCam,setCam:i=>setCam(i),spawnCop,talkCop,get cop(){return cop},get shockReady(){return shockReady},startRampage,shockAt,get dlg(){return dlg},BP,builds,openBP,closeBP,CATALOG,placeBuild,get appeal(){return appeal()},clk,completeShift,toggleLock,get tut(){return tut},get creep(){return creep},npcs,staff,hire:r=>hire(r),takeOrder:p=>takeOrder(p),openTerm,get money(){return money},addMoney:v=>addMoney(v),get sfx(){return {loaded:Object.keys(sfxBuf),hum:humGain?+humGain.gain.value.toFixed(2):null}},openCams,setCam:i=>setCam(i),get camMode(){return camMode},GR,die:k=>die(k),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),gibs,people,colliders,G,camera,items,interactE,primary,throwHeld,orders,get tool(){return tool},get held(){return held},get me(){return me}};
 </script>
 </body>

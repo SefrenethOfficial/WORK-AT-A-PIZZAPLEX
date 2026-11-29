@@ -109,6 +109,13 @@
 
 <script type="module">
 import * as THREE from 'three';
+// ================================================================ LAYOUT: where things are (step 1 of the rebuild)
+// Every system reads its positions from here, so a whole new building is a new set of numbers.
+// Named tables defined further down (desk slots, queue spots, cameras, routes...) are registered into it at the end.
+const LAYOUT={
+  office:{x0:-15.1,x1:-11.95,z0:-12,z1:-8.5,spawn:[-13.4,0,-9.8]},
+  front:{lot:[4,14.5],inside:[4,10.5],street:[4,29]},
+};
 
 /* =====================================================================
    WORK AT A PIZZAPLEX — base build
@@ -960,7 +967,7 @@ function die(kind){if(!alive)return;playSfx('death',.8);closeCams(false);closeTe
   if(cooked){for(let i=0;i<7;i++)puff(p.clone().add(new V3(rand(-.4,.4),rand(-.6,.4),rand(-.4,.4))));sizzle();}else squelch();scream();
   const e=$('dead');e.innerHTML=(cooked?'YOU GOT COOKED':kind==='ground'?'YOU GOT GROUND UP':kind==='shot'?'YOU GOT SHOT':kind==='exploded'?'YOU EXPLODED':kind==='hit'?'YOU GOT RUN OVER':kind==='scare'?'THEY GOT YOU':'YOU GOT SLICED UP')+'<small>respawning…</small>';e.style.opacity=1;G.distT=Math.max(G.distT,6);
   for(const o of orders)if(o.status==='IN OVEN'&&!items.some(i=>i.order===o.id))o.status='WAITING';}
-function respawn(){if(day5Live()){restartDay5();}else if(powerNight()&&N2.scareDone){restartNight2();}alive=true;me.pos.set(4.8,0,-1.6);if(clk.night)me.pos.set(-13.4,0,-9.8);if(N2.restart){N2.restart=false;me.pos.set(-13.4,0,-9.8);}me.vel.set(0,0,0);me.mesh.visible=true;$('dead').style.opacity=0;
+function respawn(){if(day5Live()){restartDay5();}else if(powerNight()&&N2.scareDone){restartNight2();}alive=true;me.pos.set(4.8,0,-1.6);if(clk.night)me.pos.set(...LAYOUT.office.spawn);if(N2.restart){N2.restart=false;me.pos.set(...LAYOUT.office.spawn);}me.vel.set(0,0,0);me.mesh.visible=true;$('dead').style.opacity=0;
   if(gibs.length>45){for(const g of gibs.splice(0,gibs.length-30)){if(g===heldGib)heldGib=null;scene.remove(g.o);}}}
 function playerHazards(dt){if(!alive||!me)return;
   // the conveyor carries you along if you stand on it
@@ -1174,7 +1181,7 @@ function receive(p,bx){if(p.cultist){bx.heldBy=p;p.carry=bx;startRampage(p);retu
   customerLeaves(p,false);}
 function customerLeaves(p,angry){const s=deskSlot(p);if(s)s.who=null;if(p.wait){if(p.wait.who===p)p.wait.who=null;p.wait=null;}
   if(angry){const o=orders.find(o=>o.id===p.order);if(o&&o.status!=='DONE'){orders.splice(orders.indexOf(o),1);drawScreens();}toast(p.name.split(' ')[0]+' got tired of waiting and left!');}
-  p.state='leave';if(p.creepy){goTo(p,[[9.1,5.6],[9.1,2.4],[4.8,1.6],[4.8,-1.4]]);return;}goTo(p,[[p.pos.x,6.4],[4,6.4],[4,10.5],[4,14.5],[4,29]]);}
+  p.state='leave';if(p.creepy){goTo(p,[[9.1,5.6],[9.1,2.4],[4.8,1.6],[4.8,-1.4]]);return;}goTo(p,[[p.pos.x,6.4],[4,6.4],LAYOUT.front.inside,LAYOUT.front.lot,LAYOUT.front.street]);}
 function giveTo(p){if(!held||held.type!=='boxed')return;const o=orders.find(o=>o.id===p.order);
   if(!o||held.order!==o.id){toast('"That\'s not my order..."');return;}const bx=held;held=null;receive(p,bx);}
 
@@ -1216,7 +1223,7 @@ function boxerAI(p,dt){if(p.state==='commute')return;
   if(p.state==='deliver'&&arrived(p)){const bx=p.carry;bx.heldBy=null;bx.pos.set(p.dropX,1.16,4.0);bx.vel.set(0,0,0);bx.sleep=false;p.carry=null;p.state='back';goTo(p,[[-1.2,1.8],...BOX_BACK],Math.PI/2);}
   if(p.state==='back'&&arrived(p))p.state='duty';}
 function updateNPCs(dt){
-  custT-=dt;if(custT<=0&&shopOpen()){custT=rand(22,40)/(1+appeal()*.05)/(isRush()?3.2:1);if(npcs.filter(n=>!n.role).length<(isRush()?13:6)){const c=spawnNPC(npcName(),true,4+rand(-1,1),28,null);if(shockReady&&Math.random()<ACT.cult)c.cultist=true;c.state='enter';goTo(c,[[4,14.5],[4,10.5],[3.75,7.6]]);if(Math.random()<.35)crossingCustomer(c);}}
+  custT-=dt;if(custT<=0&&shopOpen()){custT=rand(22,40)/(1+appeal()*.05)/(isRush()?3.2:1);if(npcs.filter(n=>!n.role).length<(isRush()?13:6)){const c=spawnNPC(npcName(),true,4+rand(-1,1),28,null);if(shockReady&&Math.random()<ACT.cult)c.cultist=true;c.state='enter';goTo(c,[LAYOUT.front.lot,LAYOUT.front.inside,[3.75,7.6]]);if(Math.random()<.35)crossingCustomer(c);}}
   if(copPending>0){copPending-=dt;if(copPending<=0)spawnCop();}
   for(let i=0;i<npcs.length;i++)for(let j=i+1;j<npcs.length;j++){const a=npcs[i],b=npcs[j];if(a.down||b.down)continue;const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz);
     if(d<.62&&d>1e-3){const push=(.62-d)*.25/d;for(const [q,s] of [[a,-1],[b,1]]){if(!q.path.length&&!q.run)continue;const nx=q.pos.x+dx*push*s,nz=q.pos.z+dz*push*s;if(!overlaps(nx,q.pos.y+.02,nz)){q.pos.x=nx;q.pos.z=nz;}}}}
@@ -1567,7 +1574,7 @@ function dialog(name,lines,done){dlg={name,lines:[...lines],done};for(const k in
 function dlgNext(){if(!dlg)return;const l=dlg.lines.shift();if(l==null){$('dlg').classList.add('hidden');const f=dlg.done;dlg=null;if(f)f();return;}$('dlgName').textContent=dlg.name.toUpperCase();$('dlgText').textContent=l;playSfx('click',.5)||tone(420,380,.05,'square',.02);}
 addEventListener('keydown',e=>{if(dlg&&(e.code==='KeyE'||e.code==='Space'||e.code==='Enter')){e.preventDefault();e.stopImmediatePropagation();dlgNext();}},true);
 // the cop
-function spawnCop(){cop=spawnNPC('Officer Dale','cop',4,28,null);cop.isCop=true;cop.visit=copVisit;cop.state='enter';goTo(cop,[[4,14.5],[4,10.5],[4,6.3]],Math.PI);
+function spawnCop(){cop=spawnNPC('Officer Dale','cop',4,28,null);cop.isCop=true;cop.visit=copVisit;cop.state='enter';goTo(cop,[LAYOUT.front.lot,LAYOUT.front.inside,[4,6.3]],Math.PI);
   objective('A police officer just walked in. Go talk to him at the order desk (click him).');}
 function talkCop(){if(!cop||cop.state!=='talk')return;if(cop.visit==='gun'){copVisit='done';talkCopGun();return;}cop.state='talking';dialog('Officer Dale',[
   "Morning. Officer Dale, county PD. I'll keep this short.",
@@ -1576,7 +1583,7 @@ function talkCop(){if(!cop||cop.state!=='talk')return;if(cop.visit==='gun'){copV
   "So I rigged your security cameras with a shock system. Click a person on the cameras and they get fifty thousand volts.",
   "Word of advice: when a cultist knows they're being watched, they look right back at the camera. Normal folks don't.",
   "And make sure you get the right ones. Shock an innocent person and they WILL sue you.",
-  "Stay safe out there."],()=>{shockReady=true;toast('⚡ Camera shock system installed');cop.state='leave';goTo(cop,[[4,10.5],[4,14.5],[4,29]]);
+  "Stay safe out there."],()=>{shockReady=true;toast('⚡ Camera shock system installed');cop.state='leave';goTo(cop,[LAYOUT.front.inside,LAYOUT.front.lot,LAYOUT.front.street]);
     objective('Watch out for pineapple orders. Use the cameras on the office PC to shock cultists, but not innocents.');});}
 function updateCop(p){if(p.state==='enter'&&arrived(p))p.state='talk';if(p.state==='leave'&&arrived(p)){removeNPC(p);cop=null;}}
 // the cult
@@ -1601,7 +1608,7 @@ function updateCult(p,dt){
   if(p.cultist&&p.order&&!p.down&&(p.state==='waiting'||p.state==='fetch')){p.hostT-=dt;if(p.hostT<=0)startRampage(p);}
   if(p.state==='rampage'&&!p.down){p.rt+=dt;p.fireT-=dt;if(me){const a=Math.atan2(me.pos.x-p.pos.x,me.pos.z-p.pos.z);p.faceAt=a;p.facing=a;}
     if(p.fireT<=0&&p.rt<8){p.fireT=rand(.25,.45);shoot(p);}
-    if(p.rt>=8.5){p.state='leave';p.run=true;addMoney(-25);toast('The cultist shot up the place! Repairs: -$25');goTo(p,[[p.pos.x,6.4],[4,6.4],[4,10.5],[4,14.5],[4,29]]);}}}
+    if(p.rt>=8.5){p.state='leave';p.run=true;addMoney(-25);toast('The cultist shot up the place! Repairs: -$25');goTo(p,[[p.pos.x,6.4],[4,6.4],LAYOUT.front.inside,LAYOUT.front.lot,LAYOUT.front.street]);}}}
 // shocking people through the cameras
 const shockArcs=[];
 let camThing=null;
@@ -2960,7 +2967,7 @@ function talkCopGun(){cop.state='talking';dialog('Officer Dale',[
   "Here. My old service revolver. Six rounds. Licence is in your name now, don't make me regret it.",
   "Anyone walking over here with a gas can and a bottle, you stop them. Anyone else, you don't. You shoot a customer, you're on your own.",
   "The pawn shop sells ammo. Stay safe."],()=>{ACT.gunGiven=true;ammo=6;const g=new Item('gun',me.pos.x,1.3,me.pos.z);if(!held&&!tool&&!heldGib){held=g;}else dropFront(g,0);
-    toast('🔫 You got a revolver (6 rounds)');cop.state='leave';goTo(cop,[[4,10.5],[4,14.5],[4,29]]);
+    toast('🔫 You got a revolver (6 rounds)');cop.state='leave';goTo(cop,[LAYOUT.front.inside,LAYOUT.front.lot,LAYOUT.front.street]);
     objective('Arsonists from Crust & Co. will cross the road with gas cans. Shoot them before they throw. Click to shoot while holding the revolver. Buy ammo in Blueprint → Shop → SAFETY.');});}
 
 // ---- the revolver
@@ -3193,7 +3200,7 @@ function updateFireSpread(dt){fireOutT-=dt;if(fireOutT>0)return;fireOutT=2;
       if(c.g)c.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){o.material=o.material.clone();o.material.color.setHex(0x1a1714);}});toast(c.pump?'💥 The GAS PUMP blew up!':'💥 A parked car exploded!');
       if(c.pump)for(const d of PARKED)if(d.pump&&!d.dead)d.heat=5;}}}
 // customers crossing Route 9
-function crossingCustomer(c){const sx=rand(-24,30);c.pos.set(sx,0,40.6);c.crossing=true;goTo(c,[[sx,40.3],[sx,28.4],[4,24],[4,14.5],[4,10.5],[3.75,7.6]]);}
+function crossingCustomer(c){const sx=rand(-24,30);c.pos.set(sx,0,40.6);c.crossing=true;goTo(c,[[sx,40.3],[sx,28.4],[4,24],LAYOUT.front.lot,LAYOUT.front.inside,[3.75,7.6]]);}
 function carHitsPeople(c){for(const n of [...npcs]){if(n.carried||n.dead||n.role==='arson')continue;if(Math.abs(n.pos.z-c.lane)<1.15&&Math.abs(n.pos.x-c.x)<2.3&&n.pos.y<1.5){
     killNPC(n,n.pos.clone().add(new V3(0,1,0)),new V3(c.dir,0,0));n.vel.set(c.dir*13,5,(n.pos.z-c.lane)*3);n.flyT=1.2;squelch();tone(392,330,.3,'square',.05);
     toast(n.isCop?'Officer Dale got hit by a car. He\'ll live. Probably.':n.role?'Your '+n.role+' got hit by a car on the way in!':'A customer got hit by a car on Route 9!');
@@ -3599,7 +3606,7 @@ for(const i of [9,10,11]){const b=document.querySelector(`#camBtns button[data-i
 const aid=a=>a.def.base||a.def.id;
 const N2={power:100,door:false,doorMesh:null,doorCol:null,music:100,lure:null,out:false,key:null,scare:null,zapCD:0,fails:0,winding:false,restart:false,toastT:{}};
 const powerNight=()=>ACT.two&&clk.night&&clk.day>=7&&!MONT.scene;
-const playerInOffice=()=>me&&me.pos.x>-15.1&&me.pos.x<-11.95&&me.pos.z>-12&&me.pos.z<-8.5;
+const playerInOffice=()=>{const o=LAYOUT.office;return me&&me.pos.x>o.x0&&me.pos.x<o.x1&&me.pos.z>o.z0&&me.pos.z<o.z1;};
 const toast2=(k,msg,gap=8)=>{const n=performance.now();if((N2.toastT[k]||0)>n)return;N2.toastT[k]=n+gap*1000;toast(msg);};
 function animActive(a){const id=aid(a);if(!powerNight()||N2.scareDone||N2.cool)return false;if(id==='a_man')return clk.day>=8;if(id==='a_mayor')return clk.day>=9;return clk.day>=8;}
 const lethal=a=>a.def.id!=='a_tom';
@@ -3695,7 +3702,7 @@ function scareStatic(){let el=$('scareStatic');if(!el){el=document.createElement
   setTimeout(()=>{const s=N2.scare;if(s){sendHome(s.a,true);N2.scare=null;}for(const a of stageAnims)sendHome(a,true);if(N2.out)powerBack();
     G.dist=G.distT=s?s.dist:6.5;if(s)G.pitch=s.pitch;
     const fee=Math.min(200,60+15*Math.max(0,clk.day-7));addMoney(-fee);
-    restartNight2();N2.restart=false;if(me){me.pos.set(-13.4,0,-9.8);me.vel.set(0,0,0);}
+    restartNight2();N2.restart=false;if(me){me.pos.set(...LAYOUT.office.spawn);me.vel.set(0,0,0);}
     d5Flash('FACIAL ANNIHILATION','-$'+fee+' · NIGHT '+clk.day+' starts over',3200);},1500);
   setTimeout(()=>{alive2=false;el.style.display='none';},2900);}
 
@@ -3788,7 +3795,7 @@ function killBomber(p,point,dir){if(p.dead)return;const lit=p.state==='plant';ki
 
 // ---- the health inspector (Day 8+)
 const INSP_PTS=[[0,8],[6,-2.6],[-6,-9.6],[24,6],[30,-1.5],[8,8]];
-function spawnInspector(){const p=spawnNPC('Health Inspector',true,4+rand(-.5,.5),28,null);p.insp=true;p.state='enter';p.i=0;goTo(p,[[4,14.5],[4,10.5],[4,8.5]]);
+function spawnInspector(){const p=spawnNPC('Health Inspector',true,4+rand(-.5,.5),28,null);p.insp=true;p.state='enter';p.i=0;goTo(p,[LAYOUT.front.lot,LAYOUT.front.inside,[4,8.5]]);
   const cb=new THREE.Mesh(new THREE.BoxGeometry(.22,.3,.02),M({color:0x9a7a4a,roughness:.8}));cb.position.set(0,-.62,.1);cb.rotation.x=-.6;p.mesh.userData.lArm.add(cb);
   playSfx('ding',.7,.8);toast('📋 The HEALTH INSPECTOR just walked in! Clean up before he finishes his tour.');objective('The health inspector is touring the building. Clean up: mop puddles, kill rats, put out fires, hide the... mess.');}
 function messCount(){const dead=npcs.filter(n=>n.dead).length,br=panes.filter(p=>p.broken).length;
@@ -3803,7 +3810,7 @@ function gradeInspection(p){const m=messCount(),t=m.total;let lines,after;
   if(t<=2){ach('clean');lines=['Spotless. Well... spotless enough.','Grade A. Here, the county gives a $20 clean-kitchen award.'];addMoney(20);}
   else if(t<8){const f=t*5;lines=['I found: '+m.list.map(q=>q[1]).join(', ')+'.','Grade B. Fine: $'+f+'. Clean it up.'];addMoney(-f);}
   else{ACT.strikes=(ACT.strikes||0)+1;lines=['I found: '+m.list.map(q=>q[1]).join(', ')+'.','This is a disgrace. Grade F. Fine: $60.','That\'s strike '+ACT.strikes+' of 3.'+(ACT.strikes>=3?' You are CLOSED tomorrow.':'')];addMoney(-60);if(ACT.strikes>=3){ACT.closed=clk.day+1;ACT.strikes=0;}}
-  dialog('Health Inspector',lines,()=>{objective('');});p.state='leave';goTo(p,[[4,10.5],[4,14.5],[4,29]]);}
+  dialog('Health Inspector',lines,()=>{objective('');});p.state='leave';goTo(p,[LAYOUT.front.inside,LAYOUT.front.lot,LAYOUT.front.street]);}
 
 // ---- what each Act 2 morning brings
 function storyMorning2(day){
@@ -4263,14 +4270,14 @@ function refillTurrets(){for(const b of builds)if(b.def.kind==='water')b.water=4
 function spawnBandit(){if(arsonists.filter(p=>p.bandit).length>=3)return null;const side=Math.random()<.5?-1:1,home=[side*24,30];
   const p=spawnNPC('Pizza Bandit','arson',home[0],home[1],'arson');p.arson=true;p.bandit=true;p.home=home;p.state='in';p.run=true;p.hp=1;arsonists.push(p);
   const mask=new THREE.Mesh(new THREE.BoxGeometry(.34,.1,.3),M({color:0x111111}));mask.position.set(0,.05,.02);if(p.mesh.userData.head)p.mesh.userData.head.add(mask);
-  goTo(p,[[4,15],[4,10.5]]);toast(!spawnBandit.seen?'🍕 A PIZZA BANDIT is running for your pizzas! Best way to deal with him: knock him over (throw something, or let a speed bump or grease trip him), then drop him in the GRINDER.':'🍕 Another pizza bandit! Knock him over, then the grinder.');if(!spawnBandit.seen&&!ACT.two)objective('PIZZA BANDITS steal pizzas. Knock them over (throw stuff at them, speed bumps, grease), pick them up, and drop them in the GRINDER in the meat room.');spawnBandit.seen=true;odd(20);return p;}
+  goTo(p,[[4,15],LAYOUT.front.inside]);toast(!spawnBandit.seen?'🍕 A PIZZA BANDIT is running for your pizzas! Best way to deal with him: knock him over (throw something, or let a speed bump or grease trip him), then drop him in the GRINDER.':'🍕 Another pizza bandit! Knock him over, then the grinder.');if(!spawnBandit.seen&&!ACT.two)objective('PIZZA BANDITS steal pizzas. Knock them over (throw stuff at them, speed bumps, grease), pick them up, and drop them in the GRINDER in the meat room.');spawnBandit.seen=true;odd(20);return p;}
 function banditTarget(p){return items.filter(i=>(i.type==='boxed'||i.type==='pizza')&&!i.heldBy&&i!==held&&insideShop(i.pos.x,i.pos.z)).sort((a,b)=>a.pos.distanceTo(p.pos)-b.pos.distanceTo(p.pos))[0]||null;}
 function updateBandit(p,dt){if(p.dead)return;if(p.down&&p.carry&&p.carry.isItem){p.carry.heldBy=null;p.carry=null;}if(p.knockedT>0){p.knockedT-=dt;return;}if(p.down)return;p.t+=dt;if(p.decoyT>0)return;
   if(p.state==='in'&&arrived(p)){const it=banditTarget(p);if(it){p.target=it;p.state='grab';goTo(p,[[it.pos.x,it.pos.z]]);}else{p.state='till';goTo(p,[[3.75,3.3]]);}}
   if(p.state==='grab'){const it=p.target;if(!it||!items.includes(it)||it.heldBy||it===held){p.state='in';p.path=[];return;}
-    if(Math.hypot(it.pos.x-p.pos.x,it.pos.z-p.pos.z)<1){it.heldBy=p;p.carry=it;orderLost(it);p.state='out';goTo(p,[[4,10.5],[4,15],p.home]);toast2('bgrab','🍕 The bandit grabbed a pizza and is running for it!',5);}
+    if(Math.hypot(it.pos.x-p.pos.x,it.pos.z-p.pos.z)<1){it.heldBy=p;p.carry=it;orderLost(it);p.state='out';goTo(p,[LAYOUT.front.inside,[4,15],p.home]);toast2('bgrab','🍕 The bandit grabbed a pizza and is running for it!',5);}
     else if(arrived(p))goTo(p,[[it.pos.x,it.pos.z]]);}
-  if(p.state==='till'&&arrived(p)){addMoney(-8);playSfx('cash',.5,.7);toast('💸 A bandit grabbed $8 from the till!');p.state='out';goTo(p,[[4,10.5],[4,15],p.home]);}
+  if(p.state==='till'&&arrived(p)){addMoney(-8);playSfx('cash',.5,.7);toast('💸 A bandit grabbed $8 from the till!');p.state='out';goTo(p,[LAYOUT.front.inside,[4,15],p.home]);}
   if((p.state==='out'||p.state==='flee')&&arrived(p)){if(p.carry&&p.carry.isItem){const it=p.carry;p.carry=null;it.heldBy=null;it.remove();}removeArsonist(p);}}
 
 // ---- pizza robbers (new pizzeria, from Day 10): hold up the till and shoot back
@@ -4278,12 +4285,12 @@ function spawnRobber(){if(arsonists.some(p=>p.robber))return null;const side=Mat
   const p=spawnNPC('Pizza Robber','arson',home[0],home[1],'arson');p.arson=true;p.robber=true;p.home=home;p.state='in';p.hp=3;p.shootT=2;p.takes=0;arsonists.push(p);
   const gun=new THREE.Group();const gb=new THREE.Mesh(new THREE.BoxGeometry(.05,.1,.22),M({color:0x111111,metalness:.6,roughness:.4}));gun.add(gb);gun.position.set(0,-.72,.12);p.mesh.userData.rArm.add(gun);
   const bag=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),M({color:0xd9cdb2,roughness:.9}));bag.scale.y=1.2;bag.position.set(0,-.8,.05);p.mesh.userData.lArm.add(bag);
-  goTo(p,[[4,15],[4,10.5],[3.75,6.4]],Math.PI);sting();toast('🔫 An armed PIZZA ROBBER is heading for the order desk!');odd(40);return p;}
+  goTo(p,[[4,15],LAYOUT.front.inside,[3.75,6.4]],Math.PI);sting();toast('🔫 An armed PIZZA ROBBER is heading for the order desk!');odd(40);return p;}
 const _rv=new V3(),_pv=new V3();
 function updateRobber(p,dt){if(p.dead)return;if(p.knockedT>0){p.knockedT-=dt;return;}if(p.down)return;p.t+=dt;if(p.decoyT>0)return;
-  if(p.state==='in'&&arrived(p)&&Math.hypot(p.pos.x-3.75,p.pos.z-6.4)>1.4){goTo(p,[[4,15],[4,10.5],[3.75,6.4]],Math.PI);return;}
+  if(p.state==='in'&&arrived(p)&&Math.hypot(p.pos.x-3.75,p.pos.z-6.4)>1.4){goTo(p,[[4,15],LAYOUT.front.inside,[3.75,6.4]],Math.PI);return;}
   if(p.state==='in'&&arrived(p)){p.state='holdup';p.t=0;panic(p.pos,9,'🔫 ROBBERY! Customers are running!');toast('🔫 He\'s robbing the till! Shoot him before he empties it.');}
-  if(p.state==='holdup'){p.faceAt=Math.PI;p.mesh.userData.rArm.rotation.x=-1.4;if(p.t>2.4){p.t=0;p.takes++;addMoney(-10);playSfx('cash',.5,.6);toast2('rob','💰 -$10 from the till',2);if(p.takes>=6){p.state='flee';p.run=true;goTo(p,[[4,10.5],[4,15],p.home]);}}}
+  if(p.state==='holdup'){p.faceAt=Math.PI;p.mesh.userData.rArm.rotation.x=-1.4;if(p.t>2.4){p.t=0;p.takes++;addMoney(-10);playSfx('cash',.5,.6);toast2('rob','💰 -$10 from the till',2);if(p.takes>=6){p.state='flee';p.run=true;goTo(p,[LAYOUT.front.inside,[4,15],p.home]);}}}
   if(p.state==='flee'&&arrived(p)){removeArsonist(p);return;}
   // shoots at you when he can see you
   p.shootT-=dt;if(me&&alive&&p.shootT<=0&&p.state!=='flee'){const d=Math.hypot(me.pos.x-p.pos.x,me.pos.z-p.pos.z);
@@ -4498,7 +4505,7 @@ function updateAnxiety(){const now=performance.now(),dt=Math.min(.1,(now-(ANX.la
     if(ANX.src){ANX.g.gain.setTargetAtTime(k>.12?Math.min(1.1,k*1.2):0,a.currentTime,.25);ANX.src.playbackRate.value=1+k*.25;if(k<.02){try{ANX.src.stop();}catch(e){}ANX.src=null;}}}
   if(out&&k>.3)toast2?.('anx','😰 You shouldn\'t be out here at night. Get back inside.',10);
   if(ANX.v>=100&&!ANX.out){ANX.out=true;const f=$('fade');f.textContent='';f.classList.add('on');noise(.8,2000,.4,.5);if(held)dropFront(held,0);
-    setTimeout(()=>{if(me){me.pos.set(-13.4,0,-9.8);me.vel.set(0,0,0);}ANX.v=0;ANX.el.style.opacity=0;f.classList.remove('on');ANX.out=false;toast('You passed out. You woke up in the office.');},2200);}}
+    setTimeout(()=>{if(me){me.pos.set(...LAYOUT.office.spawn);me.vel.set(0,0,0);}ANX.v=0;ANX.el.style.opacity=0;f.classList.remove('on');ANX.out=false;toast('You passed out. You woke up in the office.');},2200);}}
 function updateLockAndFlash(){updateAnxiety();ventCamera();cutsceneCamera();
   // nights are first person only
   {const fp=clk.night&&G.active&&me&&!BP.on&&!SEAT.on&&!MONT.on;if(fp){G.distT=0;updateLockAndFlash.was=true;}else if(updateLockAndFlash.was&&!clk.night){updateLockAndFlash.was=false;G.distT=6.5;}}const lk=document.pointerLockElement===canvas;if(lk&&!fpLockWanted())document.exitPointerLock();
@@ -4816,6 +4823,9 @@ loop.title=$('title');
 requestAnimationFrame(loop);
 window.__ST={spawnCool:()=>spawnCool(),talkCool:()=>talkCool(),coolAnswer:y=>coolAnswer(y),get COOL(){return COOL},get REV(){return REV},get OLDPZ(){return OLDPZ},get FLASH(){return FLASH},get anims(){return stageAnims},get VENT(){return VENT},ACH,ach:id=>ach(id),INTRO,knock:(n,s)=>knockDown(n,s),carry:n=>carryNPC(n),grind:n=>grindNPC(n),insertCoin:()=>insertCoin(),SE,set doorLocked(v){doorLocked=v},GOT,openGOT:()=>openGOT(),SEAT,MG,openMG:()=>openMG(),closeMG:()=>closeMG(),spawnBandit:()=>spawnBandit(),spawnRobber:()=>spawnRobber(),get builds(){return builds},placeDef:(id,x,z,r)=>placeBuild(CATALOG.defence.find(d=>d.id===id),x,z,r||0),defOk:(id,x,z)=>placeOk(CATALOG.defence.find(d=>d.id===id),x,z,0),tileOk:(x,z)=>placeOk(CATALOG.floors[0],x,z,0),placeTile:(x,z)=>placeBuild(CATALOG.floors[1],x,z,0),N2,bombs,get powerNight(){return powerNight()},spawnBomber:()=>spawnBomber(),spawnInspector:()=>spawnInspector(),plantBomb:(x,z,f)=>plantBomb(x,z,f),setDoor:v=>setDoor(v),refuel:()=>refuel(),camZap:()=>camZap(),camLure:()=>camLure(),jumpscare:i=>jumpscare(stageAnims[i]),messCount:()=>messCount(),get arsonists(){return arsonists},saveData:()=>saveData(),applySave:d=>applySave(d),saveGame:()=>saveGame(),readSave:()=>readSave(),get D5(){return D5},day5Live:()=>day5Live(),die:k=>die(k),respawn:()=>respawn(),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),igniteAnywhere:(x,z)=>fireAnywhere(()=>igniteFire(x,z,.9)),glitch:i=>glitch(stageAnims[i]),foodFight:r=>foodFight(r),PARKED,crossingCustomer:c=>crossingCustomer(c),get fight(){return LIFE.fight},carryNPC:n=>carryNPC(n),releaseNPC:s=>releaseNPC(s),get heldNPC(){return heldNPC},hitNPC:(n)=>hitNPC(n,null,'x'),serveTo:p=>serveTo(p),setHeld:it=>{held=it;},puddles,knockDown:(n,s)=>knockDown(n,s,null),setNight:n=>setNight(n),spawnNPC:(...a)=>spawnNPC(...a),get creep(){return creep},get tut(){return tut},set tut(v){tut=v},get door(){return doorLocked},set door(v){doorLocked=v},get cop(){return cop},get shopTab(){return shopTab},WAITS,SLOTS,ACT,arsonists,stageAnims,STAGE_SPOTS,storyMorning,startFinale,startMontage,buildAct2,spawnArsonist,placeAnim,ANIMS,MAN_DEF,acceptMan,deliverMan,get ammo(){return ammo},set ammo(v){ammo=v},get MONT(){return MONT},talkCopGun,installSprinklers,sprinklerHeads,clk,setDay:(d)=>{clk.day=d;},addMoney:(v)=>addMoney(v),get money(){return money},rival,notes,readNote,fireGun,openShop,renderShop,setShopTab:(t)=>{shopTab=t;},shopTabs,updateMontage};
 window.__PZ={Item,SLOTS,wallMeshes,paintMats,get paintHover(){return paintHover},fires,rats,panes,igniteFire:(x,z,s)=>igniteFire(x,z,s),spawnRat,blowTank,explode,get grease(){return grease},set grease(v){grease=v},get extSpray(){return extSpray},navPath:(a,b,c,d)=>navPath(a,b,c,d),NAV,inv,openShop,closeShop,get musCur(){return musCur},get musLoaded(){return Object.keys(musBuf)},secCam,setCam:i=>setCam(i),spawnCop,talkCop,get cop(){return cop},get shockReady(){return shockReady},startRampage,shockAt,get dlg(){return dlg},BP,builds,openBP,closeBP,CATALOG,placeBuild,get appeal(){return appeal()},clk,completeShift,toggleLock,get tut(){return tut},get creep(){return creep},npcs,staff,hire:r=>hire(r),takeOrder:p=>takeOrder(p),openTerm,get money(){return money},addMoney:v=>addMoney(v),get sfx(){return {loaded:Object.keys(sfxBuf),hum:humGain?+humGain.gain.value.toFixed(2):null}},openCams,setCam:i=>setCam(i),get camMode(){return camMode},GR,die:k=>die(k),get alive(){return alive},get dbg5(){return [clk.min,alive,shiftBusy,!!dlg,MONT.on]},get sfxKeys(){return Object.keys(sfxBuf)},knock:()=>knock(),get sixDur(){return sfxBuf.sixam?sfxBuf.sixam.duration:-1},get fireVol(){return fireGain?fireGain.gain.value:-1},spawnRat:()=>spawnRat(),breakPane:i=>breakPane(panes[i]),gibs,people,colliders,G,camera,items,interactE,primary,throwHeld,orders,get tool(){return tool},get held(){return held},get me(){return me}};
+
+Object.assign(LAYOUT,{desk:DESK,waits:WAITS,prep:PREP,tankSpots:TANK_SPOTS,staffEntry:ENTRY,staffRoutes:ROUTE,staffFace:FACE,cams:CAMS,chair:CHAIR,slots:SLOTS,stageSpots:STAGE_SPOTS,animStops:R2,animRoute:ROUTE2,vent:{tube:TUBE,office:OG,hall:FG,parts:PG},areas:AREAS,areas2:AREAS2,tileRegions:TILE_REGIONS,lot:LOT,grinder:GR});
+window.__LAYOUT=LAYOUT;
 </script>
 </body>
 </html>

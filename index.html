@@ -1499,9 +1499,11 @@ function renderShop(){if(shopTab==='safety'||shopTab==='anim'){renderSpecialShop
   o.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const d=list.find(x=>x.id===b.dataset.buy),n=+b.dataset.n;if(money<d.price*n)return;addMoney(-d.price*n);inv[d.id]=owned(d)+n;cash();renderShop();});
   o.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>{const d=list.find(x=>x.id===b.dataset.sell);if(!owned(d))return;inv[d.id]--;addMoney(Math.floor(d.price/2));noise(.15,700,1,.2);renderShop();});}
 function openBP(){if(!(clk.night&&clk.day>=2)){toast('Blueprint mode opens at night, starting night 2');return;}closeTerm(true);BP.on=true;BP.page='build';BP.sel=null;BP.tab='attr';BP.cx=0;BP.cz=-2;BP.h=30;
-  renderer.clippingPlanes=[clipTop];bpGrid.visible=true;BP.hemi=hemi.intensity;hemi.intensity=1.7;scene.background=new THREE.Color(0x05080f);for(const k in keys)keys[k]=false;
+  renderer.clippingPlanes=[clipTop];bpGrid.visible=true;BP.hemi=hemi.intensity;hemi.intensity=1.7;
+  // no darkness while building: lift the fog, full exposure, lights up
+  scene.fog.near=200;scene.fog.far=600;renderer.toneMappingExposure=1;lightMul=1;relight();hemi.intensity=1.7;for(const t of tubes)t.l.intensity=14;scene.background=new THREE.Color(0x05080f);for(const k in keys)keys[k]=false;
   $('bp').classList.remove('hidden');$('hud').style.visibility='hidden';renderBP();playSfx('blip',.8);}
-function closeBP(){if(!BP.on)return;clearPaintPreview();slotMarks.forEach(l=>l.visible=false);if(BP.page==='shop'){$('bpShop').classList.add('hidden');BP.page='build';}BP.on=false;BP.sel=null;makeGhost();renderer.clippingPlanes=[];bpGrid.visible=false;hemi.intensity=BP.hemi;scene.background=null;
+function closeBP(){if(!BP.on)return;clearPaintPreview();slotMarks.forEach(l=>l.visible=false);if(BP.page==='shop'){$('bpShop').classList.add('hidden');BP.page='build';}BP.on=false;BP.sel=null;makeGhost();renderer.clippingPlanes=[];bpGrid.visible=false;hemi.intensity=BP.hemi;scene.background=null;setNight(clk.night);if(N2.out){lightMul=0;relight();}
   $('bp').classList.add('hidden');$('hud').style.visibility='';openTerm();if(ACT.manDue)setTimeout(()=>{closeTerm(true);deliverMan();},700);}
 const groundPlane=new THREE.Plane(new V3(0,1,0),0),bpRay=new THREE.Raycaster();
 function bpMouse(){bpRay.setFromCamera(mouse,BP.cam);const p=new V3();return bpRay.ray.intersectPlane(groundPlane,p)?p:null;}

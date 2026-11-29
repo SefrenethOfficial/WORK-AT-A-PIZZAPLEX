@@ -1288,20 +1288,21 @@ function toggleLock(){if(!doorLocked&&doorOpen>.15){toast('Close the door first 
 const streetLight=new THREE.PointLight(0xffa850,0,26,1.4);streetLight.position.set(18.9,5.15,19);scene.add(streetLight);
 const streetBulb=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),new THREE.MeshBasicMaterial({color:0x332211}));streetBulb.position.set(18.9,5.35,19);scene.add(streetBulb);
 for(const l of [ovenLight,termGlow,streetLight])l.userData.noDim=true;
-function setNight(n){clk.night=n;lightMul=n?.13:1;const U=sky.material.uniforms;U.top.value.setHex(n?0x010205:0x3b8fe0);U.bottom.value.setHex(n?0x05070e:0xd8efff);
+function setNight(n){clk.night=n;lightMul=n?(ACT.two?.02:.13):1;const U=sky.material.uniforms;U.top.value.setHex(n?0x010205:0x3b8fe0);U.bottom.value.setHex(n?0x05070e:0xd8efff);
   scene.fog.color.setHex(n?0x020308:0xcfe8ff);scene.fog.near=n?5:90;scene.fog.far=n?46:300;
   sun.intensity=n?.06:2.4;sun.color.setHex(n?0x8fa8ff:0xfff2dc);hemi.intensity=n?.04:1.1;hemi.color.setHex(n?0x2a3550:0xe8f4ff);hemi.groundColor.setHex(n?0x0e0e10:0xb9a27a);
-  renderer.toneMappingExposure=n?.8:1;streetLight.intensity=n?16:0;streetBulb.material.color.setHex(n?0xffc070:0x332211);
+  renderer.toneMappingExposure=n?(ACT.two?.5:.8):1;streetLight.intensity=n?(ACT.two?3:16):0;
+  if(n&&ACT.two){sun.intensity=.004;hemi.intensity=.003;scene.fog.color.setHex(0x000000);scene.fog.near=1.5;scene.fog.far=19;U.top.value.setHex(0x000000);U.bottom.value.setHex(0x010101);}streetBulb.material.color.setHex(n?0xffc070:0x332211);
   scene.traverse(o=>{if(o.isPointLight&&!o.userData.noDim&&!tubes.some(t=>t.l===o)){if(o.userData.base==null)o.userData.base=o.intensity;o.intensity=o.userData.base*lightMul;}});}
 function hudClock(){$('clock').textContent=(clk.night?'NIGHT ':'DAY ')+clk.day+' · '+fmtTime(clk.min)+(!clk.night&&clk.min>=21*60?' · CLOSED':'');}
 // staff go home at night and come back in the morning
 function staffHome(){for(const s of staff){removeNPC(s);s.away=true;s.carry=null;s.dough=null;}}
 function staffBack(){for(const s of staff){s.away=false;s.pos.set(14.8,0,-10.2);s.vel.set(0,0,0);s.state='commute';s.work=null;s.t=0;scene.add(s.mesh);people.push(s);npcs.push(s);goTo(s,[...ENTRY,...ROUTE[s.role]],FACE[s.role]);}}
-function completeShift(){if(shiftBusy)return;if(clk.night&&clk.day===1&&!ACT.two&&doorLocked)ach('first_shift');if(clk.night&&ACT.two&&clk.day>=7&&N2.hadOut&&clk.min>=6*60-1)ach('lights');if(powerNight()&&clk.min<6*60-1){closeTerm(true);toast('You can\'t leave yet. Survive until 6 AM.');return;}if(!clk.night&&clk.day===5&&!ACT.two){if(clk.min<21*60){closeTerm(true);toast('Not today. You have to SURVIVE until 9:00 PM.');return;}startFinale();return;}
+function completeShift(opt){opt=opt||{};if(shiftBusy)return;if(clk.night&&clk.day===1&&!ACT.two&&doorLocked)ach('first_shift');if(clk.night&&ACT.two&&clk.day>=7&&N2.hadOut&&clk.min>=6*60-1)ach('lights');if(powerNight()&&clk.min<6*60-1){closeTerm(true);toast('You can\'t leave yet. Survive until 6 AM.');return;}if(!clk.night&&clk.day===5&&!ACT.two){if(clk.min<21*60){closeTerm(true);toast('Not today. You have to SURVIVE until 9:00 PM.');return;}startFinale();return;}
   if(clk.night){if(!doorLocked){toast("Lock the front door first!");return;}if(clk.day===1&&tut&&tut<6){toast("You're not done yet...");return;}}
-  shiftBusy=true;closeTerm(true);if(camMode)closeCams(false);if(MG.on)closeMG();if(GOT.on)closeGOT();shiftEndAnim(clk.night,()=>{const bill=[];if(ACT.two&&ACT.loan&&clk.night&&clk.day>=7){const L=Math.min(120,25+15*(clk.day-7));addMoney(-L);bill.push('town loan -$'+L);}const pn=repairPanes();if(pn){addMoney(-8*pn);bill.push('glass repairs -$'+(8*pn));}if(fires.length){const c=fires.length*5;addMoney(-c);for(const f of [...fires])killFire(f,true);bill.push('fire department -$'+c);}
+  shiftBusy=true;closeTerm(true);if(camMode)closeCams(false);if(MG.on)closeMG();if(GOT.on)closeGOT();(opt.cut?(w,cb)=>cb():shiftEndAnim)(clk.night,()=>{const bill=[...(opt.bill||[])];if(opt.fee)addMoney(-opt.fee);if(ACT.two&&ACT.loan&&clk.night&&clk.day>=7){const L=Math.min(120,25+15*(clk.day-7));addMoney(-L);bill.push('town loan -$'+L);}const pn=repairPanes();if(pn){addMoney(-8*pn);bill.push('glass repairs -$'+(8*pn));}if(fires.length){const c=fires.length*5;addMoney(-c);for(const f of [...fires])killFire(f,true);bill.push('fire department -$'+c);}
     storyShift(!clk.night);if(!clk.night&&clk.day>=4&&!ACT.two)ACT.arsonT=rand(12,25);if(ACT.water){bill.push('water bill -$'+ACT.water*2);addMoney(-ACT.water*2);ACT.water=0;}
-    restockTanks();restockExt();if(bill.length){seBills(bill);const bl='Bills: '+bill.join(', ');seWhenDone(()=>setTimeout(()=>toast(bl),400));}
+    restockTanks();restockExt();if(bill.length){seBills(bill);const bl='Bills: '+bill.join(', ');seWhenDone(()=>setTimeout(()=>toast(bl),400));}if(opt.cut)d5Flash('FACIAL ANNIHILATION','-$'+opt.fee+' · it\'s morning',3200);
     if(!clk.night){ // day -> night
       for(const n of [...npcs])if(!n.role)removeNPC(n);cop=null;copPending=0;for(const s of DESK)s.who=null;for(const w of WAITS)w.who=null;orders.length=0;drawScreens();staffHome();
       clk.day++;clk.min=0;setNight(true);objective('Lock the front door');}
@@ -3618,7 +3619,7 @@ function sendHome(a,instant){if(!a.n)a.n={st:'stage',w:0,path:[]};const g=a.c.g,
   if(instant){g.position.set(a.sp.x,a.sp.x>28.2?.6:0,a.sp.z);g.rotation.set(0,-Math.PI/2,0);n.st='stage';n.w=pause2(a)*.6;return;}
   walk2(a,a.sp.x>28.2?27.4:a.sp.x,a.sp.z);n.st='back';}
 function pause2(a){const base=({a_bob:14,a_duck:12,a_mayor:22,a_tom:18,a_man:5})[aid(a)]||14;return rand(base*.6,base*1.3)*Math.max(.45,1-Math.max(0,clk.day-8)*.1);}
-const speed2=a=>(({a_bob:1.05,a_duck:1.2,a_mayor:.95,a_tom:.9,a_man:1.4})[aid(a)]||1)*(a.n.boost>0?1.6:1)*(N2.out?1.35:1);
+const speed2=a=>2.5*(({a_bob:1.05,a_duck:1.2,a_mayor:.95,a_tom:.9,a_man:1.4})[aid(a)]||1)*(a.n.boost>0?1.6:1)*(N2.out?1.35:1);
 const R2={hall:[25.5,6],arch:[16.4,6],dining:[7,7.8],back:[-4,-9.6],door:[-10.95,-9.75],till:[3.75,3.3]};
 const ROUTE2=['hall','arch','dining','back','door'];
 function walk2(a,x,z){const g=a.c.g;let sx=g.position.x,sz=g.position.z;const pre=[];if(sx>28.2&&sz>0&&sz<12){pre.push([27.4,sz]);sx=27.4;}
@@ -3634,12 +3635,32 @@ function seen2(a){const g=a.c.g;_sv.set(g.position.x,1.4,g.position.z);
   if(!me||!alive)return false;const d=Math.hypot(me.pos.x-_sv.x,me.pos.z-_sv.z);if(d>16)return false;const v=_sv.clone().project(camera);if(!(v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<1))return false;return !blocked2(headPos(),_sv);}
 const _ray=new THREE.Raycaster();
 function blocked2(from,to){const dir=to.clone().sub(from),d=dir.length();_ray.set(from,dir.normalize());_ray.far=d-.4;return _ray.intersectObjects(wallMeshes,false).length>0||(N2.door&&N2.doorMesh&&_ray.intersectObject(N2.doorMesh,true).length>0);}
-function jumpscare(a){if(N2.scare||!alive)return;const g0=a.c.g,ry=g0.rotation.y;g0.rotation.set(0,0,0);g0.position.set(0,0,0);g0.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(g0);g0.rotation.y=ry;N2.scare={a,t:0,h:Math.max(1,bb.max.y)};if(camMode)closeCams(false);if(termOpen)closeTerm(true);if(BP.on)closeBP();
-  playSfx('glitch',1,.6);playSfx('shock',.6,.7);noise(1.2,900,.4,1);shakeT=1.2;odd(40);}
-function updateScare(dt){const s=N2.scare;if(!s)return;s.t+=dt;const g=s.a.c.g;const f=new V3();camera.getWorldDirection(f);f.y=0;f.normalize();
-  g.position.copy(camera.position).addScaledVector(f,1.35+Math.max(0,.6-s.t*2));g.position.y=camera.position.y-(s.h-.3)+Math.sin(s.t*60)*.03;g.rotation.set(0,Math.atan2(-f.x,-f.z),Math.sin(s.t*45)*.08);
+function jumpscare(a){if(N2.scare||!alive)return;const g0=a.c.g,ry=g0.rotation.y;g0.rotation.set(0,0,0);g0.position.set(0,0,0);g0.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(g0);g0.rotation.y=ry;N2.scare={a,t:0,h:Math.max(1,bb.max.y),yaw:G.yaw,pitch:G.pitch,dist:G.distT,stat:false};if(camMode)closeCams(false);if(termOpen)closeTerm(true);if(BP.on)closeBP();if(SEAT.on)stand();
+  G.dist=G.distT=0;for(const k in keys)keys[k]=false;if(held)dropFront(held,0);
+  playSfx('glitch',1.4,.55);playSfx('shock',1,.6);playSfx('death',.9,.7);noise(1.6,900,.25,1.4);tone(90,40,1.4,'sawtooth',.12);shakeT=1.8;odd(40);}
+function updateScare(dt){const s=N2.scare;if(!s)return;s.t+=dt;const g=s.a.c.g;
+  // locked in first person, looking straight at it
+  G.yaw=s.yaw;G.pitch=.05;G.dist=G.distT=0;if(me)me.vel.set(0,0,0);for(const k in keys)keys[k]=false;
+  const f=new V3();camera.getWorldDirection(f);f.y=0;f.normalize();
+  const lunge=s.t<.18?2.4-s.t/.18*1.9:.5+Math.sin(s.t*9)*.04;
+  g.position.copy(camera.position).addScaledVector(f,lunge);g.position.y=camera.position.y-(s.h-.25)+Math.sin(s.t*70)*.05;g.rotation.set(Math.sin(s.t*31)*.06,Math.atan2(-f.x,-f.z)+Math.sin(s.t*53)*.07,Math.sin(s.t*45)*.12);
+  shakeT=Math.max(shakeT,.4);
+  if(s.t>1.6&&!s.stat){s.stat=true;scareStatic();}
+  if(s.stat){N2.sLight&&(N2.sLight.intensity=0);return;}
   if(!N2.sLight){N2.sLight=new THREE.PointLight(0xfff2e0,0,6,1.4);N2.sLight.userData.noDim=true;scene.add(N2.sLight);}N2.sLight.position.copy(camera.position).addScaledVector(f,.3);N2.sLight.position.y+=.25;N2.sLight.intensity=s.t<1.2?(Math.random()<.85?14:3):0;
-  if(s.t>.95&&alive){N2.scareDone=true;die('scare');}if(s.t>1.3){sendHome(s.a,true);N2.scare=null;N2.sLight.intensity=0;}}
+}
+// static, then it's morning, and you get the bill for it
+function scareStatic(){let el=$('scareStatic');if(!el){el=document.createElement('canvas');el.id='scareStatic';el.width=160;el.height=90;
+    el.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;z-index:60;image-rendering:pixelated;pointer-events:none;display:none';document.body.appendChild(el);}
+  el.style.display='block';const cx=el.getContext('2d'),img=cx.createImageData(160,90);let alive2=true;
+  const draw=()=>{if(!alive2)return;const d=img.data;for(let i=0;i<d.length;i+=4){const v=Math.random()*255|0;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}cx.putImageData(img,0,0);
+    cx.fillStyle='rgba(0,0,0,.35)';for(let y=(performance.now()/20|0)%6;y<90;y+=6)cx.fillRect(0,y,160,2);requestAnimationFrame(draw);};draw();
+  playSfx('glitch',.9,.8);noise(3,5000,.2,.5);
+  setTimeout(()=>{const s=N2.scare;if(s){sendHome(s.a,true);N2.scare=null;}for(const a of stageAnims)sendHome(a,true);if(N2.out)powerBack();
+    G.dist=G.distT=s?s.dist:6.5;if(s)G.pitch=s.pitch;
+    const fee=Math.min(200,60+15*Math.max(0,clk.day-7));N2.hadOut=false;clk.min=6*60;doorLocked=true;shiftBusy=false;
+    completeShift({cut:true,bill:['facial annihilation -$'+fee],fee});},1500);
+  setTimeout(()=>{alive2=false;el.style.display='none';},2900);}
 
 // ---- per-animatronic night brains
 function updateAnim2(a,dt){if(!a.n)sendHome(a,true);const n=a.n,g=a.c.g,id=aid(a);
@@ -3658,7 +3679,7 @@ function updateAnim2(a,dt){if(!a.n)sendHome(a,true);const n=a.n,g=a.c.g,id=aid(a
     case 'door':n.doorT-=dt;if(N2.door){n.closedT+=dt;if(n.closedT>(id==='a_man'?22:3.5)){sendHome(a);achProg('door');if(id==='a_mayor')N2.music=Math.max(N2.music,60);playSfx('knock',.7,.8);}}
       else if(n.doorT<=0){if(playerInOffice())jumpscare(a);else{n.st='hunt';n.huntT=0;n.give=25;}}break;
     case 'rush':if(move2(a,dt,sp*2.4)){n.st='door';n.doorT=2.2;n.closedT=0;}break;
-    case 'hunt':n.give-=dt;n.huntT-=dt;if(n.huntT<=0&&me){n.huntT=1;walk2(a,me.pos.x,me.pos.z);}move2(a,dt,sp*1.15);if(n.give<=0)sendHome(a);break;
+    case 'hunt':n.give-=dt;n.huntT-=dt;if(n.huntT<=0&&me){n.huntT=.3;walk2(a,me.pos.x,me.pos.z);}move2(a,dt,sp*1.75);if(n.give<=0)sendHome(a);break;
     case 'steal':n.stealT+=dt;g.rotation.y=Math.PI;if(n.stealT>4){n.stealT=0;addMoney(-6);playSfx('cash',.4,.7);toast2('tom','💸 Entrepreneur Tom is in the till! -$6 a grab. ZAP him on CAM 2.',10);}n.leave-=dt;if(n.leave<=0)sendHome(a);break;
     case 'back':if(move2(a,dt,sp*1.2)){g.position.set(a.sp.x,a.sp.x>28.2?.6:0,a.sp.z);g.rotation.set(0,-Math.PI/2,0);n.st='stage';n.w=pause2(a)*1.2;}break;
     case 'stun':n.stun-=dt;g.rotation.z=Math.sin(performance.now()*.05)*.12;if(n.stun<=0)sendHome(a);break;}
@@ -4101,8 +4122,8 @@ const FLASH=new THREE.SpotLight(0xfff1d6,0,20,.42,.55,1.3);FLASH.userData.noDim=
 addEventListener('keydown',e=>{if(e.code==='KeyT'&&G.active&&!uiBusy()&&clk.night){flashOn=!flashOn;tone(flashOn?900:600,flashOn?900:600,.04,'square',.03);}});
 function updateLockAndFlash(){const lk=document.pointerLockElement===canvas;if(lk&&!fpLockWanted())document.exitPointerLock();
   const ch=$('crosshair');if(ch)ch.style.display=lk?'block':'none';
-  for(const sp of STAGE_SPOTS)if(sp.light){const fl=clk.night&&Math.random()<.015?.2:1;sp.light.intensity=clk.night?(N2.out?0:7*fl):40;}
-  const on=clk.night&&flashOn&&me&&alive&&!SEAT.on&&!BP.on&&!camMode&&!N2.scare;FLASH.intensity=on?(N2.out?14:10):0;
+  for(const sp of STAGE_SPOTS)if(sp.light){const fl=clk.night&&Math.random()<.015?.2:1;sp.light.intensity=clk.night?(N2.out?0:(ACT.two?.9:7)*fl):40;}
+  const on=clk.night&&flashOn&&me&&alive&&!SEAT.on&&!BP.on&&!camMode&&!N2.scare;FLASH.intensity=on?(ACT.two?18:N2.out?14:10):0;
   if(on){const d=new V3();camera.getWorldDirection(d);FLASH.position.copy(camera.position).addScaledVector(d,.2);FLASH.position.y-=.12;FLASH.target.position.copy(camera.position).addScaledVector(d,6);}}
 const inSeatRect=(x,y)=>SEAT.rect&&x>=SEAT.rect.l&&x<=SEAT.rect.r&&y>=SEAT.rect.t&&y<=SEAT.rect.b;
 function seatMouse(){const R=SEAT.rect;if(!R||!inSeatRect(mouse.px,mouse.py))return {x:9,y:9};return {x:(mouse.px-R.l)/(R.r-R.l)*2-1,y:-((mouse.py-R.t)/(R.b-R.t)*2-1)};}
